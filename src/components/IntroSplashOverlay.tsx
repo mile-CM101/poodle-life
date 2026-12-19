@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { PawPrint, Sparkles, Volume2, VolumeX } from "lucide-react";
 
-export const INTRO_SEEN_STORAGE_KEY = "poodle-life-intro-seen-v1";
 export const INTRO_REPLAY_EVENT = "poodle-life:replay-intro";
 
 const CURTAIN_END_MS = 1200;
@@ -35,11 +34,6 @@ export function IntroSplashOverlay() {
     clearScheduled();
     if (videoRef.current) {
       videoRef.current.pause();
-    }
-    try {
-      window.localStorage.setItem(INTRO_SEEN_STORAGE_KEY, "1");
-    } catch {
-      // Ignore storage access errors in restricted browsing contexts
     }
     setProgress(100);
     setPhase("done");
@@ -96,18 +90,8 @@ export function IntroSplashOverlay() {
   }, [clearScheduled, finishIntro]);
 
   useEffect(() => {
-    let alreadySeen = false;
-    try {
-      alreadySeen = window.localStorage.getItem(INTRO_SEEN_STORAGE_KEY) === "1";
-    } catch {
-      alreadySeen = false;
-    }
-
-    if (!alreadySeen) {
-      startSequence();
-    } else {
-      setPhase("done");
-    }
+    // Play on every fresh App launch/reload; stays unmounted across in-app tab navigation.
+    startSequence();
 
     const handleReplay = () => {
       startSequence();
