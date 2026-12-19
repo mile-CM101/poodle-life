@@ -10,16 +10,32 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Loader2,
   Plus,
+  RefreshCw,
   RotateCcw,
   Share2,
   Smartphone,
+  Sparkles,
   Upload,
   X,
 } from "lucide-react";
 import { PoodleAvatar } from "@/components/PoodleAvatar";
 import { useAppState } from "@/context/AppContext";
+import { APP_VERSION_LABEL } from "@/lib/appVersion";
 import { PoodleBreed } from "@/types/poodle";
+
+const VERCEL_URL_STORAGE = "poodle-life-vercel-url";
+
+interface VersionCheckResult {
+  currentLabel: string;
+  latestLabel: string | null;
+  hasUpdate: boolean;
+  checkedUrl: string | null;
+  checkedAt?: string;
+  message?: string;
+  error?: string;
+}
 
 export default function ProfilePage() {
   const {
@@ -47,6 +63,81 @@ export default function ProfilePage() {
   const [keySavedMsg, setKeySavedMsg] = useState(false);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
+
+  // Version & Vercel update check state
+  const [vercelUrl, setVercelUrl] = useState("");
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState<VersionCheckResult | null>(
+    null
+  );
+
+  useEffect(() => {
+    try {
+      const savedUrl = window.localStorage.getItem(VERCEL_URL_STORAGE);
+      if (savedUrl) {
+        setVercelUrl(savedUrl);
+      } else if (window.location.hostname.includes("vercel.app")) {
+        setVercelUrl(window.location.origin);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateResult(null);
+    const trimmed = vercelUrl.trim();
+    try {
+      if (trimmed) {
+        window.localStorage.setItem(VERCEL_URL_STORAGE, trimmed);
+      } else {
+        window.localStorage.removeItem(VERCEL_URL_STORAGE);
+      }
+    } catch {
+      // Ignore
+    }
+
+    try {
+      const params = new URLSearchParams();
+      if (trimmed) {
+        params.set("vercelUrl", trimmed);
+      } else if (window.location.hostname.includes("vercel.app")) {
+        params.set("vercelUrl", window.location.origin);
+      }
+      const res = await fetch(`/api/version/check?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = (await res.json()) as VersionCheckResult;
+      setUpdateResult(data);
+    } catch {
+      setUpdateResult({
+        currentLabel: APP_VERSION_LABEL,
+        latestLabel: null,
+        hasUpdate: false,
+        checkedUrl: null,
+        error: "查詢版本更新失敗，請檢查網路連線後再試。",
+      });
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleHardReloadToLatest = async () => {
+    try {
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update()));
+      }
+    } catch {
+      // Ignore cache clear issues
+    }
+    window.location.reload();
+  };
 
   // New/edit pet modal
   const [showAddPet, setShowAddPet] = useState(false);
@@ -363,7 +454,7 @@ export default function ProfilePage() {
       </section>
 
       {/* Backup & Reset */}
-      <section className="rounded-3xl border border-[#EFE3D4] bg-white p-4 shadow-xs">
+      <section className="mb-4 rounded-3xl border border-[#EFE3D4] bg-white p-4 shadow-xs">
         <h2 className="mb-3 text-sm font-bold text-[#4A2E1A]">
           資料備份與管理（免註冊本機儲存）
         </h2>
@@ -412,6 +503,78 @@ export default function ProfilePage() {
           <p className="mt-2.5 rounded-xl bg-[#E6F3EE] px-3 py-2 text-center text-xs font-medium text-[#2F735B]">
             {backupMsg}
           </p>
+        )}
+      </section>
+
+      {/* 【B】Version Info & Vercel Update Check */}
+      <section className="rounded-3xl border border-[#CDE0D3] bg-[#F4FAF6] p-4 shadow-xs">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-[#2E5341]">
+            <Sparkles className="h-4 w-4 text-[#497B60]" />
+            <span>版本與更新檢查</span>
+          </h2>
+          <span className="rounded-full bg-[#2E5341] px-2.5 py-0.5 text-[11px] font-bold text-white">
+            {APP_VERSION_LABEL}
+          </span>
+        </div>
+
+        <p className="mb-2.5 text-xs leading-relaxed text-[#4C705C]">
+          目前版本登記為 <strong>{APP_VERSION_LABEL}</strong>。可填寫你的 Vercel 部署網址，點擊按鈕即可查詢線上是否有最新版本。
+        </p>
+
+        <div className="space-y-2">
+          <input
+            value={vercelUrl}
+            onChange={(e) => setVercelUrl(e.target.value)}
+            placeholder="Vercel 網址（例：https://poodle-life.vercel.app）"
+            className="w-full rounded-xl border border-[#C1D8C9] bg-white px-3 py-2 text-xs outline-none focus:border-[#2E5341]"
+          />
+          <button
+            type="button"
+            disabled={checkingUpdate}
+            onClick={handleCheckUpdate}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#497B60] py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#3A654E] disabled:opacity-60"
+          >
+            {checkingUpdate ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {checkingUpdate ? "正在查詢 Vercel 新版本..." : "查詢 Vercel 新版本"}
+            </span>
+          </button>
+        </div>
+
+        {updateResult && (
+          <div
+            className={`mt-3 rounded-2xl border px-3 py-2.5 text-xs leading-relaxed ${
+              updateResult.error
+                ? "border-[#F0CBC6] bg-[#FCEAE7] text-[#9E352B]"
+                : updateResult.hasUpdate
+                  ? "border-[#E6A23C] bg-[#FFF4DC] text-[#7A4B0F]"
+                  : "border-[#BBD4C4] bg-white text-[#2E5341]"
+            }`}
+          >
+            <p className="font-semibold">
+              {updateResult.error || updateResult.message}
+            </p>
+            {updateResult.checkedUrl && (
+              <p className="mt-1 truncate text-[10px] opacity-75">
+                檢查來源：{updateResult.checkedUrl}
+              </p>
+            )}
+            {updateResult.hasUpdate && (
+              <button
+                type="button"
+                onClick={handleHardReloadToLatest}
+                className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#9A633A] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#7F4E29]"
+              >
+                <RefreshCw className="h-3 w-3" />
+                <span>清除快取並更新到新版</span>
+              </button>
+            )}
+          </div>
         )}
       </section>
 

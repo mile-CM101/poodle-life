@@ -46,19 +46,21 @@ export default function VetInteractiveMap({
       zoomControl: true,
     });
 
-    L.tileLayer(
-      "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-      {
-        attribution: "&copy; OpenStreetMap &copy; CARTO",
-        maxZoom: 19,
-      }
-    ).addTo(map);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19,
+    }).addTo(map);
 
     const group = L.layerGroup().addTo(map);
     mapRef.current = map;
     layerGroupRef.current = group;
 
+    const resizeTimer = setTimeout(() => {
+      map.invalidateSize();
+    }, 150);
+
     return () => {
+      clearTimeout(resizeTimer);
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
@@ -94,18 +96,22 @@ export default function VetInteractiveMap({
       const isSelected = vet.id === selectedVetId;
       const isFav = favoriteIds.includes(vet.id);
       const bg = isSelected
-        ? "#2E5341"
+        ? "#1B3B2B"
         : vet.is24h
           ? "#C95C42"
           : "#9A633A";
-      const size = isSelected ? 34 : 26;
+      const size = isSelected ? 36 : 26;
       const label = isFav ? "★" : vet.is24h ? "24" : "+";
 
       const icon = L.divIcon({
         className: "",
         html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:${bg};color:#FFFFFF;font-size:${
           isSelected ? 14 : vet.is24h ? 10 : 14
-        }px;font-weight:700;border:${isSelected ? 3 : 2}px solid #FFFFFF;box-shadow:0 3px 10px rgba(0,0,0,0.28);cursor:pointer;transition:transform 0.15s;">${label}</div>`,
+        }px;font-weight:700;border:${isSelected ? 3.5 : 2}px solid #FFFFFF;box-shadow:${
+          isSelected
+            ? "0 0 0 4px rgba(27,59,43,0.28), 0 4px 12px rgba(0,0,0,0.35)"
+            : "0 3px 10px rgba(0,0,0,0.28)"
+        };cursor:pointer;transition:transform 0.15s;">${label}</div>`,
         iconSize: [size, size],
         iconAnchor: [size / 2, size / 2],
       });

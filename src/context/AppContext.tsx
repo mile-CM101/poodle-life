@@ -38,7 +38,7 @@ interface AppContextValue {
   addReminder: (reminder: Omit<ReminderItem, "id" | "petId">) => void;
   toggleReminder: (id: string) => void;
   deleteReminder: (id: string) => void;
-  addHealthRecord: (record: Omit<HealthRecord, "id" | "petId">) => void;
+  addHealthRecord: (record: Omit<HealthRecord, "id" | "petId">) => string;
   updateHealthRecord: (record: HealthRecord) => void;
   deleteHealthRecord: (id: string) => void;
   addAssessment: (assessment: Omit<SymptomAssessment, "id" | "petId">) => string;
@@ -50,7 +50,7 @@ interface AppContextValue {
   addQualityCheckIn: (entry: Omit<QualityCheckIn, "id" | "petId">) => void;
   toggleFavoriteVet: (vet: Omit<FavoriteVet, "savedAt">) => void;
   isFavoriteVet: (id: string) => boolean;
-  addExpense: (expense: Omit<ExpenseItem, "id" | "petId">) => void;
+  addExpense: (expense: Omit<ExpenseItem, "id" | "petId">) => string;
   updateExpense: (expense: ExpenseItem) => void;
   deleteExpense: (id: string) => void;
   toggleFavoriteCommunity: (group: CommunityGroup) => void;
@@ -221,13 +221,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addHealthRecord = (record: Omit<HealthRecord, "id" | "petId">) => {
+    const id = makeId("rec");
     setState((prev) => ({
       ...prev,
-      records: [
-        { ...record, id: makeId("rec"), petId: prev.activePetId },
-        ...prev.records,
-      ],
+      records: [{ ...record, id, petId: prev.activePetId }, ...prev.records],
     }));
+    return id;
   };
 
   const updateHealthRecord = (record: HealthRecord) => {
@@ -364,13 +363,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addExpense = (expense: Omit<ExpenseItem, "id" | "petId">) => {
+    const id = makeId("exp");
     setState((prev) => ({
       ...prev,
-      expenses: [
-        { ...expense, id: makeId("exp"), petId: prev.activePetId },
-        ...(prev.expenses ?? []),
-      ],
+      expenses: [{ ...expense, id, petId: prev.activePetId }, ...(prev.expenses ?? [])],
     }));
+    return id;
   };
 
   const updateExpense = (expense: ExpenseItem) => {

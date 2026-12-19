@@ -84,6 +84,112 @@ function parseLooseJson<T>(rawText: string | null | undefined): T | null {
   }
 }
 
+async function fetchFromGooglePlacesApi(
+  searchQuery: string
+): Promise<{
+  phone: string;
+  openingHours: string;
+  googleRating: string;
+  googleComments: VetComment[];
+  googleReviewsUrl: string;
+} | null> {
+  const placesKey = (
+    process.env.GOOGLE_PLACES_API_KEY ||
+    process.env.GOOGLE_MAPS_API_KEY ||
+    ""
+  ).trim();
+  if (!placesKey) return null;
+
+  try {
+    const res = await fetchWithTimeout(
+      "https://places.googleapis.com/v1/places:searchText",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": placesKey,
+          "X-Goog-FieldMask":
+            "places.nationalPhoneNumber,places.internationalPhoneNumber,places.regularOpeningHours.weekdayDescriptions,places.rating,places.googleMapsUri,places.reviews",
+        },
+        body: JSON.stringify({
+          textQuery: searchQuery,
+          languageCode: "zh-TW",
+          maxResultCount: 1,
+        }),
+      },
+      6000
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      places?: Array<{
+        nationalPhoneNumber?: string;
+        internationalPhoneNumber?: string;
+        regularOpeningHours?: { weekdayDescriptions?: string[] };
+        rating?: number;
+        googleMapsUri?: string;
+        reviews?: Array<{
+          authorAttribution?: { displayName?: string };
+          rating?: number;
+          text?: { text?: string };
+        }>;
+      }>;
+    };
+    const place = data.places?.[0];
+    if (!place) return null;
+
+    const hours =
+      place.regularOpeningHours?.weekdayDescriptions?.slice(0, 3).join("；") ||
+      "";
+    const comments: VetComment[] = (place.reviews ?? [])
+      .filter((r) => r.text?.text?.trim())
+      .slice(0, 3)
+      .map((r) => ({
+        author: r.authorAttribution?.displayName || "Google 評論者",
+        rating: r.rating ? String(r.rating) : "",
+        text: r.text!.text!.trim().slice(0, 140),
+      }));
+
+    return {
+      phone:
+        place.nationalPhoneNumber || place.internationalPhoneNumber || "",
+      openingHours: hours,
+      googleRating: place.rating ? String(place.rating) : "",
+      googleComments: comments,
+      googleReviewsUrl: place.googleMapsUri || "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function scrapePhoneFromGoogleMaps(searchQuery: string): Promise<string> {
+  try {
+    const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+      searchQuery
+    )}`;
+    const res = await fetchWithTimeout(
+      url,
+      {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.5",
+        },
+      },
+      4500
+    );
+    if (!res.ok) return "";
+    const html = await res.text();
+    // Match strictly formatted Taiwan phone numbers (requiring separators to avoid matching JS numeric IDs)
+    const twRegex =
+      /(?:\+886[\s-]+(?:[2-8][\s-]+\d{3,4}[\s-]+\d{4}|9\d{2}[\s-]+\d{3}[\s-]+\d{3})|\(0[2-8]\)[\s-]*\d{3,4}[\s-]+\d{4}|0[2-8][\s-]+\d{3,4}[\s-]+\d{4}|09\d{2}[\s-]+\d{3}[\s-]+\d{3})/;
+    const match = html.match(twRegex);
+    return match ? match[0].replace(/\s+/g, " ").trim() : "";
+  } catch {
+    return "";
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as DetailsRequestBody;
@@ -166,11 +272,10 @@ export async function POST(request: Request) {
     const searchQuery = `${name} ${
       address && !address.startsWith("地址未註明") ? address : ""
     }`.trim();
-    const googleReviewsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    let googleReviewsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
       searchQuery
     )}`;
 
-    // 2. Fetch hours, phone, pet types, Google rating & comments via Gemini google_search (best-effort)
     let openingHours = initialHours;
     let phone = initialPhone;
     let petTypes: string[] = [];
@@ -178,16 +283,41 @@ export async function POST(request: Request) {
     let googleComments: VetComment[] = [];
     let googleCommentsNote = "";
 
+    // 2A. Try official Google Places API first if key configured
+    const placesResult = await fetchFromGooglePlacesApi(searchQuery);
+    if (placesResult) {
+      if (!phone && placesResult.phone) phone = placesResult.phone;
+      if (!openingHours && placesResult.openingHours)
+        openingHours = placesResult.openingHours;
+      if (placesResult.googleRating) googleRating = placesResult.googleRating;
+      if (placesResult.googleComments.length > 0)
+        googleComments = placesResult.googleComments;
+      if (placesResult.googleReviewsUrl)
+        googleReviewsUrl = placesResult.googleReviewsUrl;
+    }
+
+    // 2B. If still missing phone, attempt quick lookup from Google Maps public page
+    if (!phone) {
+      const scrapedPhone = await scrapePhoneFromGoogleMaps(searchQuery);
+      if (scrapedPhone) {
+        phone = scrapedPhone;
+      }
+    }
+
+    // 2C. Try Gemini google_search enrichment (short 6s timeout so 429 doesn't hang UI)
     const apiKey = resolveApiKey(request);
-    if (apiKey) {
+    if (
+      apiKey &&
+      (!phone || !openingHours || googleComments.length === 0)
+    ) {
       try {
         const ai = createGeminiClient(apiKey);
         const prompt = [
-          `請查詢台灣動物醫院「${name}」（地址：${address || "未提供"}）的公開營業資訊與 Google 評論重點。`,
+          `請查詢台灣動物醫院「${name}」（地址：${address || "未提供"}）的 Google 地圖公開營業資訊、電話與評論重點。`,
           `請只回傳一個合法 JSON 物件，不要加其他文字：`,
           `{`,
           `  "openingHours": "營業時間（例如：週一至週六 10:00–21:00，週日休診；或 24 小時營業）",`,
-          `  "phone": "聯絡電話（例如：02-2782-xxxx）",`,
+          `  "phone": "Google 地圖上的聯絡電話（例如：02-2782-xxxx）",`,
           `  "petTypes": ["犬", "貓"],`,
           `  "googleRating": "4.6",`,
           `  "googleComments": [`,
@@ -205,7 +335,7 @@ export async function POST(request: Request) {
         });
 
         const timeoutPromise = new Promise<null>((resolve) =>
-          setTimeout(() => resolve(null), 9000)
+          setTimeout(() => resolve(null), 6000)
         );
 
         const interaction = await Promise.race([callPromise, timeoutPromise]);
@@ -226,10 +356,13 @@ export async function POST(request: Request) {
                 .filter(Boolean)
                 .slice(0, 6);
             }
-            if (parsed.googleRating?.trim()) {
+            if (!googleRating && parsed.googleRating?.trim()) {
               googleRating = parsed.googleRating.trim();
             }
-            if (Array.isArray(parsed.googleComments)) {
+            if (
+              googleComments.length === 0 &&
+              Array.isArray(parsed.googleComments)
+            ) {
               googleComments = parsed.googleComments
                 .filter((c) => c && typeof c.text === "string" && c.text.trim())
                 .map((c) => ({

@@ -900,8 +900,263 @@ export default function NearbyVetsPage() {
         </button>
       </section>
 
+      {/* Selected Hospital directly below map (deeper green tint) */}
+      <div ref={resultsTopRef} className="scroll-mt-4">
+        {selectedVetId && (() => {
+          const sel = orderedVets.find((v) => v.id === selectedVetId);
+          if (!sel) return null;
+          const isFav = isFavoriteVet(sel.id);
+          const isSavedEmerg = savedEmergencyId === sel.id;
+          const detail = detailsCache[sel.id];
+          const isLoadingDetail = loadingDetailId === sel.id;
+          const est = estimateTravel(sel.distanceKm);
+          const displayPhone = detail?.phone || sel.phone;
+          const displayHours =
+            detail?.openingHours ||
+            sel.openingHours ||
+            (sel.is24h ? "24 小時營業" : "");
+          const carKm = detail?.carDistanceKm ?? est?.carKm ?? null;
+          const carMin = detail?.carDurationMin ?? est?.carMin ?? null;
+          const scooterKm = detail?.scooterDistanceKm ?? est?.scooterKm ?? null;
+          const scooterMin =
+            detail?.scooterDurationMin ?? est?.scooterMin ?? null;
+          const isEstimated = detail ? detail.estimated : true;
+          const petTypes = detail?.petTypes ?? [];
+          const reviewsUrl =
+            detail?.googleReviewsUrl || getGoogleReviewsFallbackUrl(sel);
+
+          return (
+            <article className="mb-4 rounded-3xl border-2 border-[#2E5341] bg-[#DCECE2] p-4 shadow-md transition">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-[#1B3B2B] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                      地圖已選取
+                    </span>
+                    <h3 className="text-[15px] font-bold text-[#1B3B2B]">
+                      {sel.name}
+                    </h3>
+                    {sel.is24h && (
+                      <span className="rounded-full bg-[#D14F42] px-2 py-0.5 text-[10px] font-bold text-white">
+                        24H
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-[#2E5341]">
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1B3B2B]" />
+                    <span>{sel.address}</span>
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {sel.distanceKm !== null && Number.isFinite(sel.distanceKm) && (
+                    <span className="rounded-full bg-[#1B3B2B] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                      {sel.distanceKm.toFixed(1)} km
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleToggleFavorite(sel)}
+                    aria-label={isFav ? "取消收藏醫院" : "加入收藏星號"}
+                    title={isFav ? "取消收藏" : "加入收藏"}
+                    className={`flex h-8 w-8 items-center justify-center rounded-full border transition ${
+                      isFav
+                        ? "border-[#E6A23C] bg-[#FFF4DC] text-[#E6A23C]"
+                        : "border-[#B4CEBE] bg-[#F3F9F5] text-[#6A8B77] hover:text-[#E6A23C]"
+                    }`}
+                  >
+                    <Star
+                      className={`h-4 w-4 ${isFav ? "fill-[#E6A23C]" : ""}`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {(carKm !== null || scooterKm !== null) && (
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                  <div className="flex items-center gap-2 rounded-2xl border border-[#BBD4C4] bg-[#F3F9F5] px-3 py-2">
+                    <Car className="h-4 w-4 shrink-0 text-[#1B3B2B]" />
+                    <div className="min-w-0">
+                      <p className="text-[10px] text-[#3B614C]">
+                        開車{isEstimated ? "（預估）" : ""}
+                      </p>
+                      <p className="truncate font-bold text-[#1B3B2B]">
+                        {carKm?.toFixed(1)} km · 約 {carMin} 分
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-2xl border border-[#BBD4C4] bg-[#F3F9F5] px-3 py-2">
+                    <Bike className="h-4 w-4 shrink-0 text-[#1B3B2B]" />
+                    <div className="min-w-0">
+                      <p className="text-[10px] text-[#3B614C]">
+                        機車{isEstimated ? "（預估）" : ""}
+                      </p>
+                      <p className="truncate font-bold text-[#1B3B2B]">
+                        {scooterKm?.toFixed(1)} km · 約 {scooterMin} 分
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-2.5 flex items-start gap-1.5 text-xs text-[#1E3B2B]">
+                <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2E5341]" />
+                <span>
+                  <strong className="font-semibold">營業時間：</strong>
+                  {displayHours || "尚未提供（建議點詳情或致電確認）"}
+                </span>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-[#BCD5C5] pt-2.5">
+                <a
+                  href={getDirectionsUrl(sel)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#1B3B2B] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#132B1F]"
+                >
+                  <Navigation className="h-3.5 w-3.5" />
+                  <span>導航前往</span>
+                </a>
+
+                {displayPhone ? (
+                  <a
+                    href={`tel:${displayPhone.replace(/[^\d+]/g, "")}`}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#2E5341] bg-[#F3F9F5] px-3 py-1.5 text-[11px] font-bold text-[#1B3B2B] hover:bg-white"
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                    <span>{displayPhone}</span>
+                  </a>
+                ) : detail ? (
+                  <a
+                    href={reviewsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#9BBAA7] bg-[#F3F9F5] px-3 py-1.5 text-[11px] font-semibold text-[#1E3B2B] hover:bg-white"
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                    <span>Google 地圖查電話</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isLoadingDetail}
+                    onClick={() => void fetchVetDetails(sel)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#9BBAA7] bg-[#F3F9F5] px-3 py-1.5 text-[11px] font-semibold text-[#1E3B2B] hover:bg-white disabled:opacity-60"
+                  >
+                    {isLoadingDetail ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Phone className="h-3.5 w-3.5" />
+                    )}
+                    <span>查電話</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => handleSetEmergencyHospital(sel)}
+                  className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                    isSavedEmerg
+                      ? "bg-[#2E5341] text-white"
+                      : "border border-[#9BBAA7] bg-[#F3F9F5] text-[#1E3B2B] hover:bg-white"
+                  }`}
+                >
+                  {isSavedEmerg ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <HeartHandshake className="h-3.5 w-3.5" />
+                  )}
+                  <span>{isSavedEmerg ? "已設為備案" : "緊急備案"}</span>
+                </button>
+              </div>
+
+              <div className="mt-3 space-y-2.5 border-t border-[#BCD5C5] pt-3">
+                {isLoadingDetail ? (
+                  <div className="flex items-center gap-2 rounded-2xl bg-[#F3F9F5] px-3 py-2.5 text-xs text-[#2E5341]">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>
+                      正在查詢實際開車/機車路線、Google 電話、專收寵物與評論...
+                    </span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="rounded-2xl border border-[#BBD4C4] bg-[#F3F9F5] p-3">
+                      <h4 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#1B3B2B]">
+                        <PawPrint className="h-3.5 w-3.5 text-[#2E5341]" />
+                        <span>專收寵物類型</span>
+                      </h4>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(petTypes.length > 0
+                          ? petTypes
+                          : ["犬", "貓（建議撥電確認是否收治特寵）"]
+                        ).map((type) => (
+                          <span
+                            key={type}
+                            className="rounded-full bg-[#DCECE2] px-2.5 py-0.5 text-[11px] font-semibold text-[#1B3B2B]"
+                          >
+                            {type}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#BBD4C4] bg-[#F3F9F5] p-3">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <h4 className="flex items-center gap-1.5 text-xs font-bold text-[#1B3B2B]">
+                          <MessageSquareText className="h-3.5 w-3.5 text-[#2E5341]" />
+                          <span>Google 評論重點</span>
+                        </h4>
+                        {detail?.googleRating && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF4DC] px-2 py-0.5 text-[11px] font-bold text-[#9A6314]">
+                            <Star className="h-3 w-3 fill-[#E6A23C] text-[#E6A23C]" />
+                            {detail.googleRating}
+                          </span>
+                        )}
+                      </div>
+
+                      {detail?.googleComments &&
+                      detail.googleComments.length > 0 ? (
+                        <div className="space-y-2">
+                          {detail.googleComments.map((c, idx) => (
+                            <div
+                              key={idx}
+                              className="rounded-xl border border-[#CBE0D2] bg-white px-3 py-2 text-[11px] leading-relaxed text-[#2C4738]"
+                            >
+                              <div className="mb-0.5 flex items-center justify-between text-[10px] font-semibold text-[#4C705C]">
+                                <span>{c.author || "Google 評論者"}</span>
+                                {c.rating && <span>★ {c.rating}</span>}
+                              </div>
+                              <p>{c.text}</p>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] leading-relaxed text-[#3B614C]">
+                          {detail?.googleCommentsNote ||
+                            "點擊下方按鈕前往 Google 地圖查看最新飼主評論與評分。"}
+                        </p>
+                      )}
+
+                      <a
+                        href={reviewsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#1B3B2B] hover:underline"
+                      >
+                        <span>前往 Google 地圖查看更多評論</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                  </>
+                )}
+              </div>
+            </article>
+          );
+        })()}
+      </div>
+
       {/* Results List */}
-      <section ref={resultsTopRef} className="scroll-mt-4 space-y-3">
+      <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-bold text-[#4A2E1A]">
@@ -959,8 +1214,10 @@ export default function NearbyVetsPage() {
         )}
 
         {!loading &&
-          orderedVets.map((vet) => {
-            const isSelected = selectedVetId === vet.id;
+          orderedVets
+            .filter((vet) => vet.id !== selectedVetId)
+            .map((vet) => {
+              const isSelected = false;
             const isFav = isFavoriteVet(vet.id);
             const isSavedEmerg = savedEmergencyId === vet.id;
             const detail = detailsCache[vet.id];

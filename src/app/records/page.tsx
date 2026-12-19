@@ -13,6 +13,7 @@ import {
   FileText,
   HelpCircle,
   Hospital,
+  List,
   Loader2,
   Pill,
   Plus,
@@ -133,6 +134,63 @@ function RecordsContent() {
   const [showSummaryModal, setShowSummaryModal] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [showTip, setShowTip] = useState(false);
+  const [newlyAddedIds, setNewlyAddedIds] = useState<string[]>([]);
+  const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
+
+  const today = useMemo(() => new Date(), []);
+  const todayKey = useMemo(() => {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(
+      today.getDate()
+    )}`;
+  }, [today]);
+  const [calYear, setCalYear] = useState(today.getFullYear());
+  const [calMonth, setCalMonth] = useState(today.getMonth());
+  const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
+
+  const normalizeDateKey = (raw: string) => raw.replaceAll("/", "-").slice(0, 10);
+
+  const calendarCells = useMemo(() => {
+    const firstDay = new Date(calYear, calMonth, 1);
+    const startWeekday = firstDay.getDay();
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const cells: Array<{ day: number | null; dateKey: string | null }> = [];
+    for (let i = 0; i < startWeekday; i++) {
+      cells.push({ day: null, dateKey: null });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      cells.push({
+        day: d,
+        dateKey: `${calYear}-${pad(calMonth + 1)}-${pad(d)}`,
+      });
+    }
+    return cells;
+  }, [calYear, calMonth]);
+
+  const handlePrevCalMonth = () => {
+    if (calMonth === 0) {
+      setCalYear((y) => y - 1);
+      setCalMonth(11);
+    } else {
+      setCalMonth((m) => m - 1);
+    }
+  };
+
+  const handleNextCalMonth = () => {
+    if (calMonth === 11) {
+      setCalYear((y) => y + 1);
+      setCalMonth(0);
+    } else {
+      setCalMonth((m) => m + 1);
+    }
+  };
+
+  const handleGoCalToday = () => {
+    setCalYear(today.getFullYear());
+    setCalMonth(today.getMonth());
+    setSelectedDateKey(todayKey);
+  };
 
   const [formState, setFormState] = useState<Omit<HealthRecord, "id" | "petId">>({
     date: new Date().toISOString().slice(0, 10).replaceAll("-", "/"),
@@ -246,7 +304,8 @@ function RecordsContent() {
         petId: activePet.id,
       });
     } else {
-      addHealthRecord(formState);
+      const newId = addHealthRecord(formState);
+      setNewlyAddedIds((prev) => [newId, ...prev]);
     }
     setShowFormModal(false);
   };
@@ -461,7 +520,8 @@ function RecordsContent() {
     if (editingExpenseId) {
       updateExpense({ ...payload, id: editingExpenseId, petId: activePet.id });
     } else {
-      addExpense(payload);
+      const newId = addExpense(payload);
+      setNewlyAddedIds((prev) => [newId, ...prev]);
     }
     setShowExpenseModal(false);
   };
@@ -631,43 +691,184 @@ function RecordsContent() {
             ))}
           </div>
 
-          <div className="mb-3 flex items-center gap-2">
-            <Calendar className="h-4.5 w-4.5 text-[#9A633A]" />
-            <h2 className="text-[15px] font-bold text-[#4A2E1A]">
-              就診與健康時間軸
-            </h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-4.5 w-4.5 text-[#9A633A]" />
+              <h2 className="text-[15px] font-bold text-[#4A2E1A]">
+                {viewMode === "calendar"
+                  ? "就診日曆檢視"
+                  : "就診與健康時間軸"}
+              </h2>
+            </div>
+            <div className="no-print flex items-center gap-1 rounded-xl border border-[#EFE3D4] bg-white p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  viewMode === "list"
+                    ? "bg-[#9A633A] text-white"
+                    : "text-[#7A5D47] hover:bg-[#FAF3EA]"
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                <span>清單</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("calendar")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  viewMode === "calendar"
+                    ? "bg-[#9A633A] text-white"
+                    : "text-[#7A5D47] hover:bg-[#FAF3EA]"
+                }`}
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                <span>日曆</span>
+              </button>
+            </div>
           </div>
 
-          <section className="relative pl-5">
-            <div className="absolute bottom-4 left-[7px] top-3 w-[2px] bg-[#E8D7C3]" />
-
-            {petRecords.length === 0 ? (
-              <div className="rounded-2xl border border-[#EFE3D4] bg-white p-5 text-center text-xs text-[#8A705B]">
-                此分類尚無健康紀錄，點擊上方按鈕新增第一筆紀錄吧！
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {petRecords.map((rec) => (
-                  <article
-                    key={rec.id}
-                    className="relative rounded-2xl border border-[#EFE3D4] bg-white p-3.5 shadow-xs"
+          {viewMode === "calendar" && (
+            <section className="no-print mb-3 rounded-3xl border border-[#EFE3D4] bg-white p-4 shadow-xs">
+              <div className="mb-2.5 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={handlePrevCalMonth}
+                  aria-label="上個月"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#EFE3D4] bg-[#FFFBF6] text-[#5C3A21]"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-[#4A2E1A]">
+                    {calYear} 年 {calMonth + 1} 月
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleGoCalToday}
+                    className="rounded-full border border-[#E5D3BE] bg-[#FFFBF6] px-2 py-0.5 text-[10px] font-bold text-[#8B5732]"
                   >
-                    <span className="absolute -left-[18px] top-5 h-3 w-3 rounded-full border-2 border-[#FFFBF6] bg-[#B67E52]" />
+                    今天
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleNextCalMonth}
+                  aria-label="下個月"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#EFE3D4] bg-[#FFFBF6] text-[#5C3A21]"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-bold text-[#8A705B]">
+                {["日", "一", "二", "三", "四", "五", "六"].map((w) => (
+                  <span key={w} className="py-0.5">
+                    {w}
+                  </span>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {calendarCells.map((cell, idx) => {
+                  if (!cell.day || !cell.dateKey) {
+                    return <div key={`hc-e-${idx}`} className="h-10" />;
+                  }
+                  const hasRec = petRecords.some(
+                    (r) => normalizeDateKey(r.date) === cell.dateKey
+                  );
+                  const hasNewRec = petRecords.some(
+                    (r) =>
+                      normalizeDateKey(r.date) === cell.dateKey &&
+                      newlyAddedIds.includes(r.id)
+                  );
+                  const isSel = cell.dateKey === selectedDateKey;
+                  const isToday = cell.dateKey === todayKey;
+                  return (
+                    <button
+                      key={cell.dateKey}
+                      type="button"
+                      onClick={() => setSelectedDateKey(cell.dateKey!)}
+                      className={`flex h-10 flex-col items-center justify-center rounded-xl border text-xs font-semibold transition ${
+                        isSel
+                          ? "border-[#9A633A] bg-[#9A633A] text-white"
+                          : isToday
+                            ? "border-[#B67E52] bg-[#FAF0E3] text-[#5C3A21]"
+                            : "border-transparent bg-[#FFFDF9] text-[#4A2E1A] hover:bg-[#FAF3EA]"
+                      }`}
+                    >
+                      <span>{cell.day}</span>
+                      {hasRec && (
+                        <span
+                          className={`mt-0.5 h-1.5 w-1.5 rounded-full ${
+                            hasNewRec
+                              ? "bg-[#D97706]"
+                              : isSel
+                                ? "bg-[#FFE2A8]"
+                                : "bg-[#C95C42]"
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-[#4A2E1A]">
-                        <span>{rec.date}</span>
-                        <span className="text-[#B8A18D]">|</span>
-                        <span>{rec.title}</span>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${getCategoryBadge(
-                          rec.category
-                        )}`}
-                      >
-                        {rec.category}
-                      </span>
-                    </div>
+          {(() => {
+            const displayRecords =
+              viewMode === "calendar"
+                ? petRecords.filter(
+                    (r) => normalizeDateKey(r.date) === selectedDateKey
+                  )
+                : petRecords;
+            return (
+              <section className="relative pl-5">
+                <div className="absolute bottom-4 left-[7px] top-3 w-[2px] bg-[#E8D7C3]" />
+
+                {displayRecords.length === 0 ? (
+                  <div className="rounded-2xl border border-[#EFE3D4] bg-white p-5 text-center text-xs text-[#8A705B]">
+                    {viewMode === "calendar"
+                      ? `${selectedDateKey.replaceAll("-", "/")} 沒有健康紀錄。`
+                      : "此分類尚無健康紀錄，點擊上方按鈕新增第一筆紀錄吧！"}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {displayRecords.map((rec) => {
+                      const isNew = newlyAddedIds.includes(rec.id);
+                      return (
+                        <article
+                          key={rec.id}
+                          className={`relative rounded-2xl p-3.5 transition ${
+                            isNew
+                              ? "border-2 border-[#D9964E] bg-[#FFF4E0] shadow-sm"
+                              : "border border-[#EFE3D4] bg-white shadow-xs"
+                          }`}
+                        >
+                          <span
+                            className={`absolute -left-[18px] top-5 h-3 w-3 rounded-full border-2 border-[#FFFBF6] ${
+                              isNew ? "bg-[#D97706]" : "bg-[#B67E52]"
+                            }`}
+                          />
+
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-[#4A2E1A]">
+                              {isNew && (
+                                <span className="rounded-full bg-[#D97706] px-2 py-0.5 text-[10px] font-bold text-white">
+                                  NEW 新增
+                                </span>
+                              )}
+                              <span>{rec.date}</span>
+                              <span className="text-[#B8A18D]">|</span>
+                              <span>{rec.title}</span>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${getCategoryBadge(
+                                rec.category
+                              )}`}
+                            >
+                              {rec.category}
+                            </span>
+                          </div>
 
                     <div className="mt-2.5 space-y-1.5 text-xs text-[#5C4432]">
                       <p className="flex items-start gap-2">
@@ -718,11 +919,14 @@ function RecordsContent() {
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            );
+          })()}
 
           <div className="no-print mt-5">
             <button
@@ -861,40 +1065,186 @@ function RecordsContent() {
             ))}
           </div>
 
-          {/* Expenses List */}
-          <section className="space-y-3">
-            {filteredExpenses.length === 0 ? (
-              <div className="rounded-2xl border border-[#EFE3D4] bg-white p-5 text-center text-xs text-[#8A705B]">
-                此分類尚無支出紀錄，點擊上方「拍照 OCR 辨識」或「手動新增支出」開始記帳吧！
-              </div>
-            ) : (
-              filteredExpenses.map((exp) => (
-                <article
-                  key={exp.id}
-                  className="rounded-2xl border border-[#EFE3D4] bg-white p-3.5 shadow-xs"
+          {/* Expense View Switcher: List | Calendar */}
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[15px] font-bold text-[#4A2E1A]">
+              {viewMode === "calendar"
+                ? `${selectedDateKey.replaceAll("-", "/")} 支出`
+                : "支出明細列表"}
+            </h2>
+            <div className="flex items-center gap-1 rounded-xl border border-[#EFE3D4] bg-white p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  viewMode === "list"
+                    ? "bg-[#9A633A] text-white"
+                    : "text-[#7A5D47] hover:bg-[#FAF3EA]"
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                <span>清單</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("calendar")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  viewMode === "calendar"
+                    ? "bg-[#9A633A] text-white"
+                    : "text-[#7A5D47] hover:bg-[#FAF3EA]"
+                }`}
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                <span>日曆</span>
+              </button>
+            </div>
+          </div>
+
+          {viewMode === "calendar" && (
+            <section className="rounded-3xl border border-[#EFE3D4] bg-white p-4 shadow-xs">
+              <div className="mb-2.5 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={handlePrevCalMonth}
+                  aria-label="上個月"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#EFE3D4] bg-[#FFFBF6] text-[#5C3A21]"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-[#4A2E1A]">
+                    {calYear} 年 {calMonth + 1} 月
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleGoCalToday}
+                    className="rounded-full border border-[#E5D3BE] bg-[#FFFBF6] px-2 py-0.5 text-[10px] font-bold text-[#8B5732]"
+                  >
+                    今天
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleNextCalMonth}
+                  aria-label="下個月"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#EFE3D4] bg-[#FFFBF6] text-[#5C3A21]"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-bold text-[#8A705B]">
+                {["日", "一", "二", "三", "四", "五", "六"].map((w) => (
+                  <span key={w} className="py-0.5">
+                    {w}
+                  </span>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {calendarCells.map((cell, idx) => {
+                  if (!cell.day || !cell.dateKey) {
+                    return <div key={`ec-e-${idx}`} className="h-12" />;
+                  }
+                  const dayExps = filteredExpenses.filter(
+                    (e) => normalizeDateKey(e.date) === cell.dateKey
+                  );
+                  const daySum = dayExps.reduce(
+                    (acc, e) => acc + (Number(e.amount) || 0),
+                    0
+                  );
+                  const hasNewExp = dayExps.some((e) =>
+                    newlyAddedIds.includes(e.id)
+                  );
+                  const isSel = cell.dateKey === selectedDateKey;
+                  const isToday = cell.dateKey === todayKey;
+                  return (
+                    <button
+                      key={cell.dateKey}
+                      type="button"
+                      onClick={() => setSelectedDateKey(cell.dateKey!)}
+                      className={`flex h-12 flex-col items-center justify-center rounded-xl border text-xs font-semibold transition ${
+                        isSel
+                          ? "border-[#9A633A] bg-[#9A633A] text-white"
+                          : isToday
+                            ? "border-[#B67E52] bg-[#FAF0E3] text-[#5C3A21]"
+                            : "border-transparent bg-[#FFFDF9] text-[#4A2E1A] hover:bg-[#FAF3EA]"
+                      }`}
+                    >
+                      <span>{cell.day}</span>
+                      {daySum > 0 && (
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${getExpenseBadge(
-                            exp.category
-                          )}`}
+                          className={`mt-0.5 text-[9px] font-bold leading-none ${
+                            isSel
+                              ? "text-[#FFE2A8]"
+                              : hasNewExp
+                                ? "text-[#D97706]"
+                                : "text-[#9A633A]"
+                          }`}
                         >
-                          {exp.category}
+                          ${daySum > 999 ? `${(daySum / 1000).toFixed(1)}k` : daySum}
                         </span>
-                        <span className="text-[11px] font-medium text-[#8A705B]">
-                          {exp.date}
-                        </span>
-                      </div>
-                      <h3 className="mt-1 truncate text-sm font-bold text-[#4A2E1A]">
-                        {exp.merchant}
-                      </h3>
-                    </div>
-                    <p className="shrink-0 text-base font-bold text-[#9A633A]">
-                      NT$ {Number(exp.amount).toLocaleString("zh-TW")}
-                    </p>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Expenses List */}
+          {(() => {
+            const displayExpenses =
+              viewMode === "calendar"
+                ? filteredExpenses.filter(
+                    (e) => normalizeDateKey(e.date) === selectedDateKey
+                  )
+                : filteredExpenses;
+            return (
+              <section className="space-y-3">
+                {displayExpenses.length === 0 ? (
+                  <div className="rounded-2xl border border-[#EFE3D4] bg-white p-5 text-center text-xs text-[#8A705B]">
+                    {viewMode === "calendar"
+                      ? `${selectedDateKey.replaceAll("-", "/")} 沒有支出紀錄。`
+                      : "此分類尚無支出紀錄，點擊上方「拍照 OCR 辨識」或「手動新增支出」開始記帳吧！"}
                   </div>
+                ) : (
+                  displayExpenses.map((exp) => {
+                    const isNew = newlyAddedIds.includes(exp.id);
+                    return (
+                      <article
+                        key={exp.id}
+                        className={`rounded-2xl p-3.5 transition ${
+                          isNew
+                            ? "border-2 border-[#D9964E] bg-[#FFF4E0] shadow-sm"
+                            : "border border-[#EFE3D4] bg-white shadow-xs"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {isNew && (
+                                <span className="rounded-full bg-[#D97706] px-2 py-0.5 text-[10px] font-bold text-white">
+                                  NEW 新增
+                                </span>
+                              )}
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${getExpenseBadge(
+                                  exp.category
+                                )}`}
+                              >
+                                {exp.category}
+                              </span>
+                              <span className="text-[11px] font-medium text-[#8A705B]">
+                                {exp.date}
+                              </span>
+                            </div>
+                            <h3 className="mt-1 truncate text-sm font-bold text-[#4A2E1A]">
+                              {exp.merchant}
+                            </h3>
+                          </div>
+                          <p className="shrink-0 text-base font-bold text-[#9A633A]">
+                            NT$ {Number(exp.amount).toLocaleString("zh-TW")}
+                          </p>
+                        </div>
 
                   {exp.items && exp.items.length > 0 && (
                     <div className="mt-2.5 space-y-1 rounded-xl border border-[#F4EAE0] bg-[#FFFBF6] px-3 py-2">
@@ -936,10 +1286,13 @@ function RecordsContent() {
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                </article>
-              ))
-            )}
-          </section>
+                      </article>
+                    );
+                  })
+                )}
+              </section>
+            );
+          })()}
         </div>
       )}
 
