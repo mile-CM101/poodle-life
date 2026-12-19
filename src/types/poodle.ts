@@ -92,6 +92,10 @@ export interface SymptomAssessment {
   vetPrepChecklist: VetPrepCheckItem[];
   urgentBanner: string;
   isDemo?: boolean;
+  photoDataUrl?: string;
+  photoCapturedAt?: string;
+  statusTag?: string;
+  photoOnlyRecord?: boolean;
 }
 
 export interface WeeklyTask {

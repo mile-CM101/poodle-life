@@ -1,17 +1,20 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   Bot,
   Building2,
+  Camera,
   Check,
   ChevronLeft,
   ClipboardCheck,
+  Clock,
   Footprints,
   HeartHandshake,
+  ImagePlus,
   Info,
   Loader2,
   PawPrint,
@@ -25,11 +28,14 @@ import {
   User,
   Users,
   Utensils,
+  X,
 } from "lucide-react";
 import { CareToolsModals } from "@/components/CareToolsModals";
 import { CommunityAssistantTab } from "@/components/CommunityAssistantTab";
+import { SymptomCameraModal } from "@/components/SymptomCameraModal";
 import { useAppState } from "@/context/AppContext";
 import { getLifeStageInfo } from "@/lib/careCalc";
+import { compressImageToDataUrl } from "@/lib/imageUtils";
 
 const CARE_QA_STORAGE = "poodle-life-care-qa-v1";
 
@@ -39,6 +45,22 @@ const QUICK_SYMPTOMS = [
   "軟便兩次但精神還可以，想確認飲食調整。",
   "後腳偶爾抬起跳著走，好像有點不舒服。",
 ];
+
+const STATUS_TAGS = [
+  "皮膚/毛髮",
+  "眼睛/耳朵",
+  "嘔吐/排泄",
+  "步態/精神",
+  "傷口/紅腫",
+];
+
+function formatNowTimestamp(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(
+    now.getDate()
+  )} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
 
 const CARE_TOPICS = [
   {
@@ -155,6 +177,19 @@ function AssistantContent() {
   const [inputText, setInputText] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [capturedPhoto, setCapturedPhoto] = useState<{
+    dataUrl: string;
+    capturedAt: string;
+  } | null>(null);
+  const [statusTag, setStatusTag] = useState<string>("");
+  const [showCameraModal, setShowCameraModal] = useState(false);
+  const [lightboxPhoto, setLightboxPhoto] = useState<{
+    dataUrl: string;
+    capturedAt?: string;
+    caption?: string;
+  } | null>(null);
+  const symptomFileInputRef = useRef<HTMLInputElement | null>(null);
+  const symptomCameraInputRef = useRef<HTMLInputElement | null>(null);
 
   const currentAssessment = useMemo(() => {
     if (selectedId) {
@@ -223,9 +258,80 @@ function AssistantContent() {
     return petCareEntries[0];
   }, [petCareEntries, selectedCareId]);
 
+  const handlePhotoFileSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setErrorMsg(null);
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 960, 0.78);
+      setCapturedPhoto({ dataUrl, capturedAt: formatNowTimestamp() });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "讀取照片失敗");
+    }
+  };
+
+  const handleSavePhotoOnlyStatus = () => {
+    if (!capturedPhoto) return;
+    const now = new Date();
+    const timeLabel = `${String(now.getHours()).padStart(2, "0")}:${String(
+      now.getMinutes()
+    ).padStart(2, "0")}`;
+    const noteText =
+      inputText.trim() ||
+      (statusTag ? `已拍攝記錄「${statusTag}」狀態` : "已拍攝記錄毛孩狀態照片");
+
+    const newId = addAssessment({
+      createdAt: timeLabel,
+      userInput: noteText,
+      intro:
+        "已為您保存此次拍攝的狀態紀錄（純影像紀錄，未呼叫 AI 分析）。建議持續定時拍下同一部位，方便看診時提供給獸醫比較前後變化。",
+      possibleChecks: [
+        "對照前後幾次照片，觀察範圍、顏色或形狀是否有變化",
+        "一併記下拍攝前後的食慾、精神、飲水與排泄狀況",
+        "若有伴隨抓癢、舔咬或疼痛表現，可於文字補記",
+      ],
+      redFlags: [
+        "範圍快速擴大、持續出血、流膿或明顯異味",
+        "伴隨發燒、嗜睡、無法站立、頻繁嘔吐或呼吸困難",
+        "持續惡化超過 24 小時未改善，建議盡快就醫",
+      ],
+      vetPrepChecklist: [
+        {
+          id: `prep-${Date.now()}-0`,
+          text: "保留多張不同時間點拍攝的清晰照片給獸醫比對",
+          checked: false,
+        },
+        {
+          id: `prep-${Date.now()}-1`,
+          text: "記下首次發現異常的時間與頻率",
+          checked: false,
+        },
+        {
+          id: `prep-${Date.now()}-2`,
+          text: "確認近期是否更換飼料、零食、洗劑或接觸環境過敏原",
+          checked: false,
+        },
+      ],
+      urgentBanner: "若發現快速惡化或精神明顯變差，請盡快攜帶照片就醫。",
+      photoDataUrl: capturedPhoto.dataUrl,
+      photoCapturedAt: capturedPhoto.capturedAt,
+      statusTag: statusTag || undefined,
+      photoOnlyRecord: true,
+    });
+
+    setSelectedId(newId);
+    setInputText("");
+    setCapturedPhoto(null);
+    setStatusTag("");
+    setErrorMsg(null);
+  };
+
   const handleAskAi = async (symptomOverride?: string) => {
     const query = (symptomOverride ?? inputText).trim();
-    if (!query || loading) return;
+    if ((!query && !capturedPhoto) || loading) return;
 
     setLoading(true);
     setErrorMsg(null);
@@ -237,11 +343,24 @@ function AssistantContent() {
         headers["x-gemini-api-key"] = geminiApiKey;
       }
 
+      let imageBase64: string | undefined;
+      let mimeType: string | undefined;
+      if (capturedPhoto?.dataUrl) {
+        const match = capturedPhoto.dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+        if (match) {
+          mimeType = match[1];
+          imageBase64 = match[2];
+        }
+      }
+
       const res = await fetch("/api/ai/symptoms", {
         method: "POST",
         headers,
         body: JSON.stringify({
           symptomText: query,
+          imageBase64,
+          mimeType,
+          statusTag: statusTag || undefined,
           pet: activePet,
           recentRecords: petRecentRecords,
         }),
@@ -256,9 +375,15 @@ function AssistantContent() {
         now.getMinutes()
       ).padStart(2, "0")}`;
 
+      const displayInput =
+        query ||
+        (statusTag
+          ? `已拍攝「${statusTag}」狀態照片，請協助分析觀察重點`
+          : "已拍攝毛孩狀態照片，請協助分析觀察重點");
+
       const newId = addAssessment({
         createdAt: timeLabel,
-        userInput: query,
+        userInput: displayInput,
         intro: data.intro,
         possibleChecks: data.possibleChecks,
         redFlags: data.redFlags,
@@ -268,10 +393,15 @@ function AssistantContent() {
           checked: false,
         })),
         urgentBanner: data.urgentBanner,
+        photoDataUrl: capturedPhoto?.dataUrl,
+        photoCapturedAt: capturedPhoto?.capturedAt,
+        statusTag: statusTag || undefined,
       });
 
       setSelectedId(newId);
       setInputText("");
+      setCapturedPhoto(null);
+      setStatusTag("");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "評估時發生錯誤");
     } finally {
@@ -430,17 +560,33 @@ function AssistantContent() {
       {mode === "symptom" && (
         <>
           <section className="mb-4 rounded-3xl border border-[#EFE3D4] bg-white p-3.5 shadow-xs">
+            <input
+              ref={symptomFileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoFileSelected}
+              className="hidden"
+            />
+            <input
+              ref={symptomCameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handlePhotoFileSelected}
+              className="hidden"
+            />
+
             <div className="flex items-end gap-2">
               <textarea
                 rows={2}
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                placeholder={`描述 ${activePet.name} 目前的狀況（例如：食慾、精神、嘔吐、發抖或步態）...`}
+                placeholder={`描述 ${activePet.name} 目前的狀況，或直接拍照記錄狀態...`}
                 className="flex-1 resize-none rounded-2xl border border-[#EADBC9] bg-[#FFFDF9] px-3 py-2 text-sm outline-none focus:border-[#497B80]"
               />
               <button
                 type="button"
-                disabled={loading || !inputText.trim()}
+                disabled={loading || (!inputText.trim() && !capturedPhoto)}
                 onClick={() => handleAskAi()}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#497B80] text-white shadow-xs transition hover:bg-[#3A6469] disabled:opacity-50"
                 aria-label="送出症狀給 AI 評估"
@@ -452,6 +598,109 @@ function AssistantContent() {
                 )}
               </button>
             </div>
+
+            {/* Capture & Upload Toolbar */}
+            <div className="mt-2.5 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCameraModal(true)}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#E8F2F3] px-3 py-2 text-xs font-bold text-[#355256] transition hover:bg-[#D9EAEB]"
+              >
+                <Camera className="h-4 w-4 text-[#497B80]" />
+                <span>拍攝紀錄狀態</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => symptomFileInputRef.current?.click()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#EADBC9] bg-[#FAF3EA] px-3 py-2 text-xs font-semibold text-[#6F4C31] transition hover:bg-[#F3E5D3]"
+              >
+                <ImagePlus className="h-4 w-4 text-[#9A633A]" />
+                <span>相簿上傳</span>
+              </button>
+            </div>
+
+            {/* Status Tag Chips */}
+            <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {STATUS_TAGS.map((tag) => {
+                const active = statusTag === tag;
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => setStatusTag((prev) => (prev === tag ? "" : tag))}
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                      active
+                        ? "bg-[#497B80] text-white"
+                        : "border border-[#E5D7C6] bg-[#FFFBF6] text-[#7A5D47] hover:bg-[#FAF3EA]"
+                    }`}
+                  >
+                    #{tag}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Captured Photo Preview Card */}
+            {capturedPhoto && (
+              <div className="mt-3 rounded-2xl border border-[#CEE1E2] bg-[#F2F8F8] p-2.5">
+                <div className="flex items-start gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxPhoto({
+                        dataUrl: capturedPhoto.dataUrl,
+                        capturedAt: capturedPhoto.capturedAt,
+                        caption: statusTag || "待送出狀態照片",
+                      })
+                    }
+                    className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#CEE1E2] bg-white"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={capturedPhoto.dataUrl}
+                      alt="拍攝狀態預覽"
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold text-[#355256]">
+                          已附加狀態照片
+                        </p>
+                        <p className="mt-0.5 flex items-center gap-1 text-[10px] text-[#5F7B7F]">
+                          <Clock className="h-3 w-3" />
+                          <span>拍攝時間：{capturedPhoto.capturedAt}</span>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setCapturedPhoto(null)}
+                        aria-label="移除照片"
+                        className="rounded-full p-1 text-[#5F7B7F] hover:bg-white hover:text-[#A53A2E]"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {statusTag && (
+                        <span className="rounded-full bg-[#497B80] px-2 py-0.5 text-[10px] font-bold text-white">
+                          #{statusTag}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleSavePhotoOnlyStatus}
+                        className="ml-auto inline-flex items-center gap-1 rounded-full border border-[#B9D3D5] bg-white px-2.5 py-1 text-[11px] font-bold text-[#355256] transition hover:bg-[#E8F2F3]"
+                      >
+                        <Check className="h-3 w-3" />
+                        <span>僅存成狀態紀錄</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {QUICK_SYMPTOMS.map((q) => (
@@ -483,13 +732,16 @@ function AssistantContent() {
                     key={item.id}
                     type="button"
                     onClick={() => setSelectedId(item.id)}
-                    className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
                       active
                         ? "bg-[#497B80] text-white"
                         : "border border-[#EADBC9] bg-white text-[#7A5D47]"
                     }`}
                   >
-                    {item.createdAt} · {item.userInput.slice(0, 10)}...
+                    {item.photoDataUrl && <Camera className="h-3 w-3 shrink-0" />}
+                    <span>
+                      {item.createdAt} · {item.userInput.slice(0, 10)}...
+                    </span>
                   </button>
                 );
               })}
@@ -503,9 +755,57 @@ function AssistantContent() {
                   <User className="h-4 w-4" />
                 </span>
                 <div className="flex-1 rounded-2xl border border-[#EFE3D4] bg-white px-3.5 py-2.5 shadow-2xs">
+                  {(currentAssessment.statusTag ||
+                    currentAssessment.photoOnlyRecord) && (
+                    <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                      {currentAssessment.statusTag && (
+                        <span className="rounded-full bg-[#E8F2F3] px-2 py-0.5 text-[10px] font-bold text-[#355256]">
+                          #{currentAssessment.statusTag}
+                        </span>
+                      )}
+                      {currentAssessment.photoOnlyRecord && (
+                        <span className="rounded-full bg-[#FAF3EA] px-2 py-0.5 text-[10px] font-bold text-[#8B5732]">
+                          純影像紀錄
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <p className="text-sm font-medium text-[#3E2817]">
                     {currentAssessment.userInput}
                   </p>
+                  {currentAssessment.photoDataUrl && (
+                    <div className="mt-2.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxPhoto({
+                            dataUrl: currentAssessment.photoDataUrl!,
+                            capturedAt: currentAssessment.photoCapturedAt,
+                            caption:
+                              currentAssessment.statusTag ||
+                              currentAssessment.userInput,
+                          })
+                        }
+                        className="group relative block overflow-hidden rounded-xl border border-[#E5D7C6] bg-[#FAF3EA]"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={currentAssessment.photoDataUrl}
+                          alt="狀態紀錄照片"
+                          className="max-h-48 w-full object-cover transition group-hover:scale-[1.02]"
+                        />
+                        <span className="absolute bottom-1.5 right-1.5 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
+                          點擊放大
+                        </span>
+                      </button>
+                      {currentAssessment.photoCapturedAt && (
+                        <p className="mt-1 flex items-center gap-1 text-[10px] text-[#8A705B]">
+                          <Camera className="h-3 w-3" />
+                          <span>拍攝時間：{currentAssessment.photoCapturedAt}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <p className="mt-1 text-right text-[10px] text-[#9B826D]">
                     {currentAssessment.createdAt}
                     {currentAssessment.isDemo ? " · 示範紀錄" : ""}
@@ -860,6 +1160,60 @@ function AssistantContent() {
         activeTool={activeCareTool}
         onClose={() => setActiveCareTool(null)}
       />
+
+      {/* Live Symptom Camera Capture Modal */}
+      <SymptomCameraModal
+        open={showCameraModal}
+        onClose={() => setShowCameraModal(false)}
+        onCapture={(payload) => {
+          setCapturedPhoto(payload);
+          setShowCameraModal(false);
+          setErrorMsg(null);
+        }}
+        onFallbackUpload={() => symptomCameraInputRef.current?.click()}
+      />
+
+      {/* Full-size Photo Lightbox */}
+      {lightboxPhoto && (
+        <div
+          role="dialog"
+          aria-label="放大檢視狀態照片"
+          onClick={() => setLightboxPhoto(null)}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/85 p-4 backdrop-blur-xs"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxPhoto(null)}
+            aria-label="關閉預覽"
+            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[82vh] max-w-md overflow-hidden rounded-2xl border border-white/20 bg-black shadow-2xl"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightboxPhoto.dataUrl}
+              alt="放大狀態照片"
+              className="max-h-[74vh] w-full object-contain"
+            />
+            {(lightboxPhoto.caption || lightboxPhoto.capturedAt) && (
+              <div className="bg-black/75 px-3.5 py-2 text-xs text-[#F5DEC2]">
+                {lightboxPhoto.caption && (
+                  <p className="font-semibold">{lightboxPhoto.caption}</p>
+                )}
+                {lightboxPhoto.capturedAt && (
+                  <p className="mt-0.5 text-[10px] opacity-80">
+                    拍攝時間：{lightboxPhoto.capturedAt}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

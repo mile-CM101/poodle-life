@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import {
   createGeminiClient,
   extractJsonFromText,
-  GEMINI_MODEL,
   resolveApiKey,
 } from "@/lib/gemini";
 import { HealthRecord, PetProfile } from "@/types/poodle";
+
+const SYMPTOM_MODEL = "gemini-3.5-flash-lite";
 
 interface SymptomAiResponse {
   intro: string;
@@ -30,14 +31,21 @@ export async function POST(request: Request) {
 
     const body = (await request.json()) as {
       symptomText?: string;
+      imageBase64?: string;
+      mimeType?: string;
+      statusTag?: string;
       pet?: PetProfile;
       recentRecords?: HealthRecord[];
     };
 
-    const symptomText = body.symptomText?.trim();
-    if (!symptomText) {
+    const symptomText = body.symptomText?.trim() || "";
+    const imageBase64 = body.imageBase64?.trim() || "";
+    const mimeType = body.mimeType?.trim() || "image/jpeg";
+    const statusTag = body.statusTag?.trim() || "";
+
+    if (!symptomText && !imageBase64) {
       return NextResponse.json(
-        { error: "請先輸入毛孩目前的症狀描述。" },
+        { error: "請先輸入毛孩目前的症狀描述，或拍攝／上傳一張狀態照片。" },
         { status: 400 }
       );
     }
@@ -57,17 +65,30 @@ export async function POST(request: Request) {
     const prompt = [
       `毛孩資料：名字「${pet?.name ?? "毛孩"}」，品種：${pet?.breed ?? "玩具貴賓"}，年齡：${pet?.ageYears ?? 3} 歲，體重：${pet?.weightKg ?? 2.8} kg，結紮：${pet?.neutered ? "是" : "否"}，過敏/體質備註：${pet?.allergies || "無"}`,
       `近期健康紀錄：\n${recordsSummary}`,
-      `飼主描述的症狀：「${symptomText}」`,
+      statusTag ? `狀態標籤分類：${statusTag}` : "",
+      symptomText
+        ? `飼主描述的症狀：「${symptomText}」`
+        : "飼主未輸入文字描述，請根據附上的照片協助整理可見的外觀觀察重點與就醫前建議。",
+      imageBase64
+        ? "飼主已附上現場拍攝的毛孩狀態照片，請仔細觀察照片中可見的線索（例如顏色、範圍、乾燥/濕潤、紅腫或異物等），並明確提醒視覺觀察僅供參考，無法取代獸醫觸診與檢驗。"
+        : "",
       "請以繁體中文提供結構化照護與就醫前建議。",
-    ].join("\n\n");
+    ]
+      .filter(Boolean)
+      .join("\n\n");
 
     const ai = createGeminiClient(apiKey);
     const interaction = await ai.interactions.create({
-      model: GEMINI_MODEL,
+      model: SYMPTOM_MODEL,
       store: false,
       system_instruction:
-        "你是專精貴賓犬（茶杯貴賓、玩具貴賓、迷你貴賓）的溫柔寵物照護助手。你必須謹記：你提供的是照護觀察與就醫前準備建議，絕非獸醫診斷或處方。請考量貴賓犬常見體質（如低血糖、膝關節異位、氣管塌陷、腸胃敏感、牙周問題），用簡潔好讀的繁體中文填寫 JSON 欄位。",
-      input: prompt,
+        "你是專精貴賓犬（茶杯貴賓、玩具貴賓、迷你貴賓）的溫柔寵物照護助手。你必須謹記：你提供的是照護觀察與就醫前準備建議，絕非獸醫診斷或處方。請考量貴賓犬常見體質（如低血糖、膝關節異位、氣管塌陷、腸胃敏感、牙周問題、皮膚與淚溝問題），若附有照片請針對可見線索謹慎說明並提醒拍攝紀錄時間變化，用簡潔好讀的繁體中文填寫 JSON 欄位。",
+      input: imageBase64
+        ? [
+            { type: "text", text: prompt },
+            { type: "image", data: imageBase64, mime_type: mimeType },
+          ]
+        : prompt,
       response_format: {
         type: "text",
         mime_type: "application/json",
