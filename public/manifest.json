@@ -1,0 +1,29 @@
+{
+  "name": "Poodle Life｜貴賓犬全生命週期 AI 照護助手",
+  "short_name": "Poodle Life",
+  "description": "迷你貴賓、玩具貴賓、茶杯貴賓專屬全生命週期 AI 照護助手：健康紀錄時間軸、AI 症狀評估、飲食熱量計算與高齡預立照護。",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFBF6",
+  "theme_color": "#9A633A",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

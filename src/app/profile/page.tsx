@@ -1,0 +1,522 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  Camera,
+  Check,
+  ChevronLeft,
+  Download,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Plus,
+  RotateCcw,
+  Share2,
+  Smartphone,
+  Upload,
+  X,
+} from "lucide-react";
+import { PoodleAvatar } from "@/components/PoodleAvatar";
+import { useAppState } from "@/context/AppContext";
+import { PoodleBreed } from "@/types/poodle";
+
+export default function ProfilePage() {
+  const {
+    state,
+    activePet,
+    geminiApiKey,
+    serverKeyConfigured,
+    setGeminiApiKey,
+    setActivePetId,
+    upsertPet,
+    deletePet,
+    importAppState,
+    resetToDemo,
+  } = useAppState();
+
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const backupInputRef = useRef<HTMLInputElement>(null);
+
+  const [keyInput, setKeyInput] = useState(geminiApiKey);
+  const [showKey, setShowKey] = useState(false);
+
+  useEffect(() => {
+    setKeyInput(geminiApiKey);
+  }, [geminiApiKey]);
+  const [keySavedMsg, setKeySavedMsg] = useState(false);
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const [shareCopied, setShareCopied] = useState(false);
+
+  // New/edit pet modal
+  const [showAddPet, setShowAddPet] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newBreed, setNewBreed] = useState<PoodleBreed>("玩具貴賓");
+  const [newAge, setNewAge] = useState("2");
+  const [newWeight, setNewWeight] = useState("2.5");
+  const [newAllergies, setNewAllergies] = useState("");
+
+  const handleSaveApiKey = (e: React.FormEvent) => {
+    e.preventDefault();
+    setGeminiApiKey(keyInput);
+    setKeySavedMsg(true);
+    setTimeout(() => setKeySavedMsg(false), 2500);
+  };
+
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const size = 256;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        upsertPet({ ...activePet, avatarDataUrl: dataUrl });
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const handleCreatePet = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    upsertPet({
+      id: `pet-${Date.now()}`,
+      name: newName.trim(),
+      breed: newBreed,
+      ageYears: Math.max(0.2, Number(newAge) || 2),
+      weightKg: Math.max(0.5, Number(newWeight) || 2.5),
+      neutered: true,
+      allergies: newAllergies.trim(),
+    });
+    setNewName("");
+    setNewAllergies("");
+    setShowAddPet(false);
+  };
+
+  const handleExportJson = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `poodle-life-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setBackupMsg("已匯出完整 JSON 備份檔");
+    setTimeout(() => setBackupMsg(null), 3000);
+  };
+
+  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = importAppState(String(reader.result || ""));
+      setBackupMsg(result.ok ? "成功還原備份資料！" : result.error || "匯入失敗");
+      setTimeout(() => setBackupMsg(null), 3500);
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const handleShareUrl = async () => {
+    const shareUrl = window.location.origin;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "Poodle Life｜貴賓犬 AI 照護助手",
+          text: "免註冊打開就能用！專屬貴賓犬的健康紀錄、AI 症狀評估與照護助手：",
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // User cancelled or unsupported, fallback to copy
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2500);
+    } catch {
+      // Ignore
+    }
+  };
+
+  return (
+    <div className="px-4 pt-5 pb-6">
+      {/* Header */}
+      <header className="mb-4 flex items-center justify-between">
+        <Link
+          href="/"
+          aria-label="返回首頁"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EFE3D4] bg-white text-[#5C3A21] hover:bg-[#FAF3EA]"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </Link>
+        <h1 className="text-lg font-bold text-[#4A2E1A]">我的與設定</h1>
+        <div className="w-9" />
+      </header>
+
+      {/* Active Pet & Multi-pet Switcher */}
+      <section className="mb-4 rounded-3xl border border-[#EFE3D4] bg-white p-4 shadow-xs">
+        <div className="flex items-center gap-3.5">
+          <div className="relative">
+            <PoodleAvatar
+              name={activePet.name}
+              breed={activePet.breed}
+              avatarDataUrl={activePet.avatarDataUrl}
+              size="md"
+            />
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleAvatarUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => photoInputRef.current?.click()}
+              aria-label="更換大頭照"
+              className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-white bg-[#9A633A] text-white shadow-xs"
+            >
+              <Camera className="h-3 w-3" />
+            </button>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-base font-bold text-[#4A2E1A]">
+              {activePet.name}（{activePet.breed}）
+            </h2>
+            <p className="text-xs text-[#7D634F]">
+              {activePet.ageYears} 歲 ・ {activePet.weightKg} kg
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAddPet(true)}
+            className="inline-flex items-center gap-1 rounded-full bg-[#FAF3EA] px-3 py-1.5 text-xs font-semibold text-[#7A4B28] hover:bg-[#F2E3D0]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>新增毛孩</span>
+          </button>
+        </div>
+
+        {/* Pet Switcher Pills */}
+        {state.pets.length > 1 && (
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-[#F4EAE0] pt-3">
+            {state.pets.map((p) => {
+              const isCurrent = p.id === activePet.id;
+              return (
+                <div
+                  key={p.id}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
+                    isCurrent
+                      ? "bg-[#9A633A] text-white"
+                      : "border border-[#EADBC9] bg-[#FFFBF6] text-[#6B4E37]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActivePetId(p.id)}
+                  >
+                    {p.name}
+                  </button>
+                  {state.pets.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => deletePet(p.id)}
+                      aria-label={`移除 ${p.name}`}
+                      className="ml-1 opacity-75 hover:opacity-100"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Gemini API Key Settings */}
+      <section
+        id="gemini-key"
+        className="mb-4 rounded-3xl border border-[#EFE3D4] bg-white p-4 shadow-xs"
+      >
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-[#4A2E1A]">
+            <KeyRound className="h-4 w-4 text-[#9A633A]" />
+            <span>Gemini API Key 設定</span>
+          </h2>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+              serverKeyConfigured || geminiApiKey
+                ? "bg-[#E6F3EE] text-[#2F735B]"
+                : "bg-[#FFF3E0] text-[#9A5B13]"
+            }`}
+          >
+            {serverKeyConfigured
+              ? "伺服器已設定"
+              : geminiApiKey
+                ? "本機 Key 已就緒"
+                : "尚未設定"}
+          </span>
+        </div>
+
+        <p className="mb-3 text-xs leading-relaxed text-[#7D634F]">
+          啟用「AI 症狀助手」與「上傳病歷 AI 自動整理」使用。若要公開分享給朋友，建議將 Key 設於伺服器環境變數（`.env.local` 或 Vercel
+          環境變數 `GEMINI_API_KEY`），大家就免填 Key 直接使用！
+        </p>
+
+        <form onSubmit={handleSaveApiKey} className="space-y-2">
+          <div className="relative flex items-center">
+            <input
+              type={showKey ? "text" : "password"}
+              value={keyInput}
+              onChange={(e) => setKeyInput(e.target.value)}
+              placeholder="貼上你的 Gemini API Key（選填，僅存於此裝置）"
+              className="w-full rounded-xl border border-[#E5D4C1] bg-[#FFFDF9] py-2 pl-3 pr-10 text-xs outline-none focus:border-[#9A633A]"
+            />
+            <button
+              type="button"
+              onClick={() => setShowKey((v) => !v)}
+              aria-label="顯示或隱藏 Key"
+              className="absolute right-2.5 text-[#8A705B]"
+            >
+              {showKey ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="submit"
+              className="flex-1 rounded-xl bg-[#9A633A] py-2 text-xs font-semibold text-white hover:bg-[#7F4E29]"
+            >
+              {keySavedMsg ? "已儲存於本機瀏覽器！" : "儲存本機 Key"}
+            </button>
+            {geminiApiKey && (
+              <button
+                type="button"
+                onClick={() => {
+                  setKeyInput("");
+                  setGeminiApiKey("");
+                }}
+                className="rounded-xl border border-[#E5D4C1] px-3 py-2 text-xs font-semibold text-[#8A705B]"
+              >
+                清除
+              </button>
+            )}
+          </div>
+        </form>
+      </section>
+
+      {/* PWA Install & Share Guide */}
+      <section className="mb-4 rounded-3xl border border-[#EED9C4] bg-[#FBF2E6] p-4 shadow-xs">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-[#4A2E1A]">
+            <Smartphone className="h-4 w-4 text-[#9A633A]" />
+            <span>分享網址與安裝到手機桌面</span>
+          </h2>
+          <button
+            type="button"
+            onClick={handleShareUrl}
+            className="inline-flex items-center gap-1 rounded-full bg-[#9A633A] px-3 py-1 text-[11px] font-semibold text-white"
+          >
+            {shareCopied ? (
+              <Check className="h-3 w-3" />
+            ) : (
+              <Share2 className="h-3 w-3" />
+            )}
+            <span>{shareCopied ? "已複製網址" : "分享連結"}</span>
+          </button>
+        </div>
+
+        <div className="space-y-2 text-xs leading-relaxed text-[#6B4E37]">
+          <p>
+            <strong>iPhone（Safari）：</strong>打開網址後點擊下方「分享」圖示 →
+            選擇「<strong>加入主畫面</strong>」。
+          </p>
+          <p>
+            <strong>Android（Chrome）：</strong>打開網址後點擊右上角選單 →
+            選擇「<strong>安裝應用程式</strong> / 加到主畫面」。
+          </p>
+        </div>
+      </section>
+
+      {/* Backup & Reset */}
+      <section className="rounded-3xl border border-[#EFE3D4] bg-white p-4 shadow-xs">
+        <h2 className="mb-3 text-sm font-bold text-[#4A2E1A]">
+          資料備份與管理（免註冊本機儲存）
+        </h2>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={handleExportJson}
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E5D4C1] bg-[#FFFBF6] py-2.5 text-xs font-semibold text-[#5C3A21] hover:bg-[#FAF3EA]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>匯出 JSON 備份</span>
+          </button>
+
+          <input
+            ref={backupInputRef}
+            type="file"
+            accept="application/json"
+            onChange={handleImportJson}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => backupInputRef.current?.click()}
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E5D4C1] bg-[#FFFBF6] py-2.5 text-xs font-semibold text-[#5C3A21] hover:bg-[#FAF3EA]"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span>匯入備份還原</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            resetToDemo();
+            setBackupMsg("已恢復為預設示範資料（奶茶）");
+            setTimeout(() => setBackupMsg(null), 3000);
+          }}
+          className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold text-[#A53A2E] hover:bg-[#FDECEA]"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          <span>重設回預設示範資料</span>
+        </button>
+
+        {backupMsg && (
+          <p className="mt-2.5 rounded-xl bg-[#E6F3EE] px-3 py-2 text-center text-xs font-medium text-[#2F735B]">
+            {backupMsg}
+          </p>
+        )}
+      </section>
+
+      {/* Add Pet Modal */}
+      {showAddPet && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]">
+          <form
+            onSubmit={handleCreatePet}
+            className="w-full max-w-[380px] rounded-3xl border border-[#EFE3D4] bg-[#FFFBF6] p-5 shadow-xl"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#4A2E1A]">新增毛孩檔案</h3>
+              <button
+                type="button"
+                onClick={() => setShowAddPet(false)}
+                className="rounded-full p-1 text-[#8A705B]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  毛孩名字
+                </label>
+                <input
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="例如：布丁"
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                  required
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  貴賓犬體型
+                </label>
+                <select
+                  value={newBreed}
+                  onChange={(e) => setNewBreed(e.target.value as PoodleBreed)}
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                >
+                  <option value="玩具貴賓">玩具貴賓</option>
+                  <option value="迷你貴賓">迷你貴賓</option>
+                  <option value="茶杯貴賓">茶杯貴賓</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block font-semibold text-[#7A5D47]">
+                    年齡（歲）
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0.2"
+                    value={newAge}
+                    onChange={(e) => setNewAge(e.target.value)}
+                    className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-[#7A5D47]">
+                    體重（kg）
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.5"
+                    value={newWeight}
+                    onChange={(e) => setNewWeight(e.target.value)}
+                    className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  過敏／體質備註（選填）
+                </label>
+                <input
+                  value={newAllergies}
+                  onChange={(e) => setNewAllergies(e.target.value)}
+                  placeholder="例如：膝關節較敏感"
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                />
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddPet(false)}
+                className="rounded-xl px-4 py-2 text-xs font-semibold text-[#7D634F]"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-[#9A633A] px-5 py-2 text-xs font-semibold text-white"
+              >
+                建立檔案
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

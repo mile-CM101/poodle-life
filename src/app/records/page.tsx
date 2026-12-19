@@ -1,0 +1,1436 @@
+"use client";
+
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  Calendar,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Copy,
+  FileText,
+  HelpCircle,
+  Hospital,
+  Loader2,
+  Pill,
+  Plus,
+  Printer,
+  Sparkles,
+  Stethoscope,
+  Trash2,
+  Upload,
+  Wallet,
+  X,
+} from "lucide-react";
+import { useAppState } from "@/context/AppContext";
+import {
+  ExpenseCategory,
+  ExpenseItem,
+  ExpenseLineItem,
+  HealthRecord,
+  RecordCategory,
+} from "@/types/poodle";
+
+const RECORD_CATEGORIES: RecordCategory[] = [
+  "健檢",
+  "胃腸道",
+  "牙科",
+  "骨科",
+  "皮膚",
+  "其他",
+];
+
+const EXPENSE_CATEGORIES: ExpenseCategory[] = [
+  "看診",
+  "飼料",
+  "零食",
+  "用品",
+  "美容",
+  "保險",
+  "住宿相關",
+  "其他",
+];
+
+function getCategoryBadge(category: RecordCategory) {
+  switch (category) {
+    case "健檢":
+      return "bg-[#3C8E8C] text-white";
+    case "胃腸道":
+      return "bg-[#5D8C7B] text-white";
+    case "牙科":
+      return "bg-[#4B87A6] text-white";
+    case "骨科":
+      return "bg-[#A8754B] text-white";
+    case "皮膚":
+      return "bg-[#B86E78] text-white";
+    default:
+      return "bg-[#8A705B] text-white";
+  }
+}
+
+function getExpenseBadge(category: ExpenseCategory) {
+  switch (category) {
+    case "看診":
+      return "bg-[#C95C42] text-white";
+    case "飼料":
+      return "bg-[#9A633A] text-white";
+    case "零食":
+      return "bg-[#D18D3C] text-white";
+    case "用品":
+      return "bg-[#4B87A6] text-white";
+    case "美容":
+      return "bg-[#B86E78] text-white";
+    case "保險":
+      return "bg-[#3C8E8C] text-white";
+    case "住宿相關":
+      return "bg-[#6F6A9A] text-white";
+    default:
+      return "bg-[#8A705B] text-white";
+  }
+}
+
+function makeLineId() {
+  return `li-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function RecordsContent() {
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab");
+
+  const [mainTab, setMainTab] = useState<"health" | "expenses">(
+    initialTab === "expenses" ? "expenses" : "health"
+  );
+
+  useEffect(() => {
+    if (initialTab === "expenses" || initialTab === "health") {
+      setMainTab(initialTab);
+    }
+  }, [initialTab]);
+
+  const {
+    state,
+    activePet,
+    geminiApiKey,
+    addHealthRecord,
+    updateHealthRecord,
+    deleteHealthRecord,
+    addExpense,
+    updateExpense,
+    deleteExpense,
+  } = useAppState();
+
+  // --- Health records state ---
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>("全部");
+  const [aiParsing, setAiParsing] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [showTextModal, setShowTextModal] = useState(false);
+  const [rawText, setRawText] = useState("");
+  const [showFormModal, setShowFormModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [showSummaryModal, setShowSummaryModal] = useState(false);
+  const [copiedSummary, setCopiedSummary] = useState(false);
+  const [showTip, setShowTip] = useState(false);
+
+  const [formState, setFormState] = useState<Omit<HealthRecord, "id" | "petId">>({
+    date: new Date().toISOString().slice(0, 10).replaceAll("-", "/"),
+    title: "",
+    category: "健檢",
+    hospital: "",
+    diagnosis: "",
+    medication: "無",
+    nextFollowUp: "依醫囑追蹤",
+    notes: "",
+  });
+
+  // --- Expenses state ---
+  const expenseFileInputRef = useRef<HTMLInputElement>(null);
+  const expenseCameraInputRef = useRef<HTMLInputElement>(null);
+  const [expenseCategoryFilter, setExpenseCategoryFilter] =
+    useState<string>("全部");
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrError, setOcrError] = useState<string | null>(null);
+  const [showExpenseTextModal, setShowExpenseTextModal] = useState(false);
+  const [rawExpenseText, setRawExpenseText] = useState("");
+  const [showExpenseModal, setShowExpenseModal] = useState(false);
+  const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
+
+  const [expDate, setExpDate] = useState(
+    new Date().toISOString().slice(0, 10).replaceAll("-", "/")
+  );
+  const [expCategory, setExpCategory] = useState<ExpenseCategory>("看診");
+  const [expMerchant, setExpMerchant] = useState("");
+  const [expAmount, setExpAmount] = useState("");
+  const [expItems, setExpItems] = useState<ExpenseLineItem[]>([]);
+  const [expNotes, setExpNotes] = useState("");
+
+  const petRecords = useMemo(() => {
+    return state.records
+      .filter((r) => r.petId === activePet.id)
+      .filter((r) =>
+        selectedCategory === "全部" ? true : r.category === selectedCategory
+      )
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [state.records, activePet.id, selectedCategory]);
+
+  const allPetExpenses = useMemo(() => {
+    return (state.expenses ?? [])
+      .filter((e) => e.petId === activePet.id)
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [state.expenses, activePet.id]);
+
+  const filteredExpenses = useMemo(() => {
+    return allPetExpenses.filter((e) =>
+      expenseCategoryFilter === "全部"
+        ? true
+        : e.category === expenseCategoryFilter
+    );
+  }, [allPetExpenses, expenseCategoryFilter]);
+
+  const currentMonthPrefix = new Date().toISOString().slice(0, 7).replace("-", "/");
+
+  const monthTotal = useMemo(() => {
+    return allPetExpenses
+      .filter((e) => e.date.startsWith(currentMonthPrefix))
+      .reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+  }, [allPetExpenses, currentMonthPrefix]);
+
+  const categoryTotals = useMemo(() => {
+    const map: Partial<Record<ExpenseCategory, number>> = {};
+    for (const e of allPetExpenses) {
+      map[e.category] = (map[e.category] ?? 0) + (Number(e.amount) || 0);
+    }
+    return map;
+  }, [allPetExpenses]);
+
+  // --- Health record handlers ---
+  const openBlankForm = () => {
+    setEditingId(null);
+    setFormState({
+      date: new Date().toISOString().slice(0, 10).replaceAll("-", "/"),
+      title: "",
+      category: "健檢",
+      hospital: "",
+      diagnosis: "",
+      medication: "無",
+      nextFollowUp: "依醫囑追蹤",
+      notes: "",
+    });
+    setShowFormModal(true);
+  };
+
+  const openEditForm = (record: HealthRecord) => {
+    setEditingId(record.id);
+    setFormState({
+      date: record.date,
+      title: record.title,
+      category: record.category,
+      hospital: record.hospital,
+      diagnosis: record.diagnosis,
+      medication: record.medication,
+      nextFollowUp: record.nextFollowUp,
+      notes: record.notes || "",
+    });
+    setShowFormModal(true);
+  };
+
+  const handleSaveRecord = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formState.title.trim()) return;
+    if (editingId) {
+      updateHealthRecord({
+        ...formState,
+        id: editingId,
+        petId: activePet.id,
+      });
+    } else {
+      addHealthRecord(formState);
+    }
+    setShowFormModal(false);
+  };
+
+  const callParseApi = async (payload: {
+    text?: string;
+    fileBase64?: string;
+    mimeType?: string;
+  }) => {
+    setAiParsing(true);
+    setAiError(null);
+    try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (geminiApiKey) {
+        headers["x-gemini-api-key"] = geminiApiKey;
+      }
+      const res = await fetch("/api/ai/parse-record", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          ...payload,
+          petName: activePet.name,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "無法解析病歷內容");
+      }
+      setEditingId(null);
+      setFormState({
+        date: data.date,
+        title: data.title,
+        category: data.category,
+        hospital: data.hospital,
+        diagnosis: data.diagnosis,
+        medication: data.medication,
+        nextFollowUp: data.nextFollowUp,
+        notes: data.notes || "",
+      });
+      setShowTextModal(false);
+      setShowFormModal(true);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : "解析失敗");
+    } finally {
+      setAiParsing(false);
+    }
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const base64 = result.includes(",") ? result.split(",")[1] : result;
+      void callParseApi({
+        fileBase64: base64,
+        mimeType: file.type || "image/jpeg",
+      });
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  // --- Expense handlers ---
+  const openBlankExpense = () => {
+    setEditingExpenseId(null);
+    setExpDate(new Date().toISOString().slice(0, 10).replaceAll("-", "/"));
+    setExpCategory("看診");
+    setExpMerchant("");
+    setExpAmount("");
+    setExpItems([{ id: makeLineId(), name: "", amount: 0 }]);
+    setExpNotes("");
+    setShowExpenseModal(true);
+  };
+
+  const openEditExpense = (exp: ExpenseItem) => {
+    setEditingExpenseId(exp.id);
+    setExpDate(exp.date);
+    setExpCategory(exp.category);
+    setExpMerchant(exp.merchant);
+    setExpAmount(String(exp.amount));
+    setExpItems(exp.items.length > 0 ? exp.items : []);
+    setExpNotes(exp.notes || "");
+    setShowExpenseModal(true);
+  };
+
+  const callExpenseOcrApi = async (payload: {
+    text?: string;
+    fileBase64?: string;
+    mimeType?: string;
+  }) => {
+    setOcrLoading(true);
+    setOcrError(null);
+    try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (geminiApiKey) {
+        headers["x-gemini-api-key"] = geminiApiKey;
+      }
+      const res = await fetch("/api/ai/parse-expense", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          ...payload,
+          petName: activePet.name,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "收據 OCR 辨識失敗");
+      }
+      setEditingExpenseId(null);
+      setExpDate(
+        data.date || new Date().toISOString().slice(0, 10).replaceAll("-", "/")
+      );
+      setExpCategory(data.category || "其他");
+      setExpMerchant(data.merchant || "");
+      setExpAmount(String(data.amount ?? 0));
+      setExpItems(Array.isArray(data.items) ? data.items : []);
+      setExpNotes(data.notes || "");
+      setShowExpenseTextModal(false);
+      setShowExpenseModal(true);
+    } catch (err) {
+      setOcrError(err instanceof Error ? err.message : "OCR 辨識失敗");
+    } finally {
+      setOcrLoading(false);
+    }
+  };
+
+  const handleExpenseFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const base64 = result.includes(",") ? result.split(",")[1] : result;
+      void callExpenseOcrApi({
+        fileBase64: base64,
+        mimeType: file.type || "image/jpeg",
+      });
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const handleAddLineItem = () => {
+    setExpItems((prev) => [...prev, { id: makeLineId(), name: "", amount: 0 }]);
+  };
+
+  const handleUpdateLineItem = (
+    id: string,
+    field: "name" | "amount",
+    value: string
+  ) => {
+    setExpItems((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              [field]:
+                field === "amount"
+                  ? Math.max(0, Number(value) || 0)
+                  : value,
+            }
+          : item
+      )
+    );
+  };
+
+  const handleRemoveLineItem = (id: string) => {
+    setExpItems((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleSyncTotalFromItems = () => {
+    const sum = expItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+    setExpAmount(String(sum));
+  };
+
+  const handleSaveExpense = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedItems = expItems.filter(
+      (it) => it.name.trim() || it.amount > 0
+    );
+    const itemsSum = cleanedItems.reduce(
+      (acc, it) => acc + (Number(it.amount) || 0),
+      0
+    );
+    const parsedAmount = Number(expAmount);
+    const finalAmount =
+      Number.isFinite(parsedAmount) && parsedAmount > 0
+        ? Math.round(parsedAmount)
+        : itemsSum;
+
+    const payload: Omit<ExpenseItem, "id" | "petId"> = {
+      date:
+        expDate.trim() ||
+        new Date().toISOString().slice(0, 10).replaceAll("-", "/"),
+      category: expCategory,
+      merchant: expMerchant.trim() || `${expCategory}支出`,
+      amount: finalAmount,
+      items: cleanedItems.map((it) => ({
+        ...it,
+        name: it.name.trim() || "細項",
+      })),
+      notes: expNotes.trim(),
+    };
+
+    if (editingExpenseId) {
+      updateExpense({ ...payload, id: editingExpenseId, petId: activePet.id });
+    } else {
+      addExpense(payload);
+    }
+    setShowExpenseModal(false);
+  };
+
+  const summaryPlainText = useMemo(() => {
+    const header = `【Poodle Life 就診摘要】\n毛孩：${activePet.name}（${activePet.breed} / ${activePet.ageYears} 歲 / ${activePet.weightKg} kg）\n過敏／體質備註：${activePet.allergies || "無"}\n`;
+    const body = petRecords
+      .map(
+        (r) =>
+          `\n● ${r.date}｜${r.title} [${r.category}]\n  醫院：${r.hospital}\n  診斷：${r.diagnosis}\n  用藥：${r.medication}\n  下次追蹤：${r.nextFollowUp}`
+      )
+      .join("\n");
+    return `${header}${body || "\n（尚無就診紀錄）"}`;
+  }, [activePet, petRecords]);
+
+  const handleCopySummary = async () => {
+    try {
+      await navigator.clipboard.writeText(summaryPlainText);
+      setCopiedSummary(true);
+      setTimeout(() => setCopiedSummary(false), 2000);
+    } catch {
+      // Fallback ignored
+    }
+  };
+
+  return (
+    <div className="px-4 pt-5 pb-6">
+      {/* Header */}
+      <header className="no-print mb-3 flex items-center justify-between">
+        <Link
+          href="/"
+          aria-label="返回首頁"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EFE3D4] bg-white text-[#5C3A21] hover:bg-[#FAF3EA]"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </Link>
+        <h1 className="text-lg font-bold text-[#4A2E1A]">
+          {mainTab === "health" ? "健康紀錄" : "支出紀錄"}
+        </h1>
+        <button
+          type="button"
+          onClick={() => setShowTip((v) => !v)}
+          aria-label="使用說明"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EFE3D4] bg-white text-[#7A5D47] hover:bg-[#FAF3EA]"
+        >
+          <HelpCircle className="h-4.5 w-4.5" />
+        </button>
+      </header>
+
+      {/* Main Segmented Toggle: 健康病歷 | 支出 */}
+      <div className="no-print mb-4 grid grid-cols-2 gap-2 rounded-2xl border border-[#EFE3D4] bg-[#FBF2E6] p-1.5">
+        <button
+          type="button"
+          onClick={() => setMainTab("health")}
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
+            mainTab === "health"
+              ? "bg-[#9A633A] text-white shadow-xs"
+              : "text-[#7A5D47] hover:bg-white/70"
+          }`}
+        >
+          <ClipboardList className="h-3.5 w-3.5" />
+          <span>健康病歷</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMainTab("expenses")}
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
+            mainTab === "expenses"
+              ? "bg-[#9A633A] text-white shadow-xs"
+              : "text-[#7A5D47] hover:bg-white/70"
+          }`}
+        >
+          <Wallet className="h-3.5 w-3.5" />
+          <span>支出</span>
+        </button>
+      </div>
+
+      {showTip && (
+        <div className="no-print mb-3 rounded-2xl border border-[#EBD8C3] bg-[#FFF4E5] px-3.5 py-2.5 text-xs leading-relaxed text-[#6E4B2E]">
+          {mainTab === "health"
+            ? "你可以直接拍下動物醫院收據或檢驗報告，讓 Gemini AI 自動整理成結構化時間軸；看診前按下方「匯出就診摘要」即可一鍵複製或列印給獸醫看！"
+            : "在「支出」頁面可以手動輸入 8 大分類與消費細項，也能直接拍照／上傳發票與收據，由 AI OCR 自動辨識細項金額！"}
+        </div>
+      )}
+
+      {/* ==================== TAB 1: HEALTH RECORDS ==================== */}
+      {mainTab === "health" && (
+        <>
+          <section className="no-print mb-4 rounded-3xl border border-[#EFE3D4] bg-[#FBF2E6] p-4 shadow-xs">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#EBD7BE] bg-white text-[#9A633A]">
+                <FileText className="h-7 w-7" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,application/pdf"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={aiParsing}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex w-full items-center justify-center gap-2 rounded-full bg-[#9A633A] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#7F4E29] disabled:opacity-60"
+                >
+                  {aiParsing ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Upload className="h-4 w-4" />
+                  )}
+                  <span>
+                    {aiParsing ? "AI 正在整理病歷..." : "上傳病歷 / 檢驗報告"}
+                  </span>
+                </button>
+                <p className="mt-1.5 flex items-center justify-center gap-1 text-[11px] font-medium text-[#8B6242]">
+                  <Sparkles className="h-3 w-3" />
+                  <span>AI 自動整理病史（支援照片 / PDF）</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAiError(null);
+                  setShowTextModal(true);
+                }}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E6D3BD] bg-white py-2 text-xs font-semibold text-[#6F4B2F] hover:bg-[#FFF9F2]"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#9A633A]" />
+                <span>貼上文字 AI 解析</span>
+              </button>
+              <button
+                type="button"
+                onClick={openBlankForm}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E6D3BD] bg-white py-2 text-xs font-semibold text-[#6F4B2F] hover:bg-[#FFF9F2]"
+              >
+                <Plus className="h-3.5 w-3.5 text-[#9A633A]" />
+                <span>手動新增紀錄</span>
+              </button>
+            </div>
+
+            {aiError && (
+              <p className="mt-2.5 rounded-xl bg-[#FDECEA] px-3 py-2 text-xs text-[#9E352B]">
+                {aiError}
+              </p>
+            )}
+          </section>
+
+          <div className="no-print mb-3 flex items-center gap-1.5 overflow-x-auto pb-1">
+            {["全部", ...RECORD_CATEGORIES].map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  selectedCategory === cat
+                    ? "bg-[#9A633A] text-white"
+                    : "border border-[#EADBC9] bg-white text-[#7A5D47] hover:bg-[#FAF3EA]"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="mb-3 flex items-center gap-2">
+            <Calendar className="h-4.5 w-4.5 text-[#9A633A]" />
+            <h2 className="text-[15px] font-bold text-[#4A2E1A]">
+              就診與健康時間軸
+            </h2>
+          </div>
+
+          <section className="relative pl-5">
+            <div className="absolute bottom-4 left-[7px] top-3 w-[2px] bg-[#E8D7C3]" />
+
+            {petRecords.length === 0 ? (
+              <div className="rounded-2xl border border-[#EFE3D4] bg-white p-5 text-center text-xs text-[#8A705B]">
+                此分類尚無健康紀錄，點擊上方按鈕新增第一筆紀錄吧！
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {petRecords.map((rec) => (
+                  <article
+                    key={rec.id}
+                    className="relative rounded-2xl border border-[#EFE3D4] bg-white p-3.5 shadow-xs"
+                  >
+                    <span className="absolute -left-[18px] top-5 h-3 w-3 rounded-full border-2 border-[#FFFBF6] bg-[#B67E52]" />
+
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-[#4A2E1A]">
+                        <span>{rec.date}</span>
+                        <span className="text-[#B8A18D]">|</span>
+                        <span>{rec.title}</span>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${getCategoryBadge(
+                          rec.category
+                        )}`}
+                      >
+                        {rec.category}
+                      </span>
+                    </div>
+
+                    <div className="mt-2.5 space-y-1.5 text-xs text-[#5C4432]">
+                      <p className="flex items-start gap-2">
+                        <Hospital className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9A633A]" />
+                        <span>
+                          <strong className="font-semibold">醫院：</strong>
+                          {rec.hospital}
+                        </span>
+                      </p>
+                      <p className="flex items-start gap-2">
+                        <Stethoscope className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9A633A]" />
+                        <span>
+                          <strong className="font-semibold">診斷：</strong>
+                          {rec.diagnosis}
+                        </span>
+                      </p>
+                      <p className="flex items-start gap-2">
+                        <Pill className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9A633A]" />
+                        <span>
+                          <strong className="font-semibold">用藥：</strong>
+                          {rec.medication}
+                        </span>
+                      </p>
+                      <p className="flex items-start gap-2">
+                        <Calendar className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9A633A]" />
+                        <span>
+                          <strong className="font-semibold">下次追蹤：</strong>
+                          {rec.nextFollowUp}
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="no-print mt-2.5 flex items-center justify-end gap-2 border-t border-[#F6ECE0] pt-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditForm(rec)}
+                        className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#8B5732] hover:underline"
+                      >
+                        <span>編輯內容</span>
+                        <ChevronRight className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteHealthRecord(rec.id)}
+                        aria-label="刪除紀錄"
+                        className="rounded-lg p-1 text-[#B08A72] hover:bg-[#FDECEA] hover:text-[#B43C31]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <div className="no-print mt-5">
+            <button
+              type="button"
+              onClick={() => setShowSummaryModal(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-[#CFAF8B] bg-white py-3 text-sm font-bold text-[#6E4423] shadow-xs transition hover:bg-[#FAF3EA]"
+            >
+              <FileText className="h-4.5 w-4.5" />
+              <span>匯出就診摘要</span>
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* ==================== TAB 2: EXPENSES ==================== */}
+      {mainTab === "expenses" && (
+        <div className="space-y-4">
+          {/* Monthly Summary Card */}
+          <section className="rounded-3xl border border-[#EFE3D4] bg-gradient-to-br from-[#FFFDF9] to-[#F9EFE0] p-4 shadow-xs">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-[#8A705B]">
+                  {currentMonthPrefix} {activePet.name} 支出總計
+                </p>
+                <p className="mt-0.5 text-2xl font-bold text-[#4A2E1A]">
+                  NT$ {monthTotal.toLocaleString("zh-TW")}
+                </p>
+              </div>
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F2DFC6] text-[#8B5732]">
+                <Wallet className="h-5 w-5" />
+              </span>
+            </div>
+
+            {Object.keys(categoryTotals).length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {EXPENSE_CATEGORIES.filter((c) => categoryTotals[c]).map((c) => (
+                  <span
+                    key={c}
+                    className="rounded-full border border-[#EBD8C3] bg-white/85 px-2.5 py-0.5 text-[10px] font-semibold text-[#6E4924]"
+                  >
+                    {c} ${(categoryTotals[c] ?? 0).toLocaleString("zh-TW")}
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* OCR Receipt Upload & Manual Add Card */}
+          <section className="rounded-3xl border border-[#EFE3D4] bg-[#FBF2E6] p-4 shadow-xs">
+            <input
+              ref={expenseCameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleExpenseFileUpload}
+              className="hidden"
+            />
+            <input
+              ref={expenseFileInputRef}
+              type="file"
+              accept="image/*,application/pdf"
+              onChange={handleExpenseFileUpload}
+              className="hidden"
+            />
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={ocrLoading}
+                onClick={() => expenseCameraInputRef.current?.click()}
+                className="flex items-center justify-center gap-1.5 rounded-2xl bg-[#9A633A] px-3 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#7F4E29] disabled:opacity-60"
+              >
+                {ocrLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Camera className="h-4 w-4" />
+                )}
+                <span>{ocrLoading ? "辨識中..." : "拍照 OCR 辨識"}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={ocrLoading}
+                onClick={() => expenseFileInputRef.current?.click()}
+                className="flex items-center justify-center gap-1.5 rounded-2xl border border-[#D8C1A8] bg-white px-3 py-2.5 text-xs font-bold text-[#6E4423] hover:bg-[#FFF9F2] disabled:opacity-60"
+              >
+                <Upload className="h-4 w-4 text-[#9A633A]" />
+                <span>相簿 / PDF 上傳</span>
+              </button>
+            </div>
+
+            <div className="mt-2.5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setOcrError(null);
+                  setShowExpenseTextModal(true);
+                }}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E6D3BD] bg-white py-2 text-xs font-semibold text-[#6F4B2F] hover:bg-[#FFF9F2]"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#9A633A]" />
+                <span>貼上明細 AI 解析</span>
+              </button>
+              <button
+                type="button"
+                onClick={openBlankExpense}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E6D3BD] bg-white py-2 text-xs font-semibold text-[#6F4B2F] hover:bg-[#FFF9F2]"
+              >
+                <Plus className="h-3.5 w-3.5 text-[#9A633A]" />
+                <span>手動新增支出</span>
+              </button>
+            </div>
+
+            {ocrError && (
+              <p className="mt-2.5 rounded-xl bg-[#FDECEA] px-3 py-2 text-xs text-[#9E352B]">
+                {ocrError}
+              </p>
+            )}
+          </section>
+
+          {/* 8 Category Filter Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {["全部", ...EXPENSE_CATEGORIES].map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setExpenseCategoryFilter(cat)}
+                className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  expenseCategoryFilter === cat
+                    ? "bg-[#9A633A] text-white"
+                    : "border border-[#EADBC9] bg-white text-[#7A5D47] hover:bg-[#FAF3EA]"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {/* Expenses List */}
+          <section className="space-y-3">
+            {filteredExpenses.length === 0 ? (
+              <div className="rounded-2xl border border-[#EFE3D4] bg-white p-5 text-center text-xs text-[#8A705B]">
+                此分類尚無支出紀錄，點擊上方「拍照 OCR 辨識」或「手動新增支出」開始記帳吧！
+              </div>
+            ) : (
+              filteredExpenses.map((exp) => (
+                <article
+                  key={exp.id}
+                  className="rounded-2xl border border-[#EFE3D4] bg-white p-3.5 shadow-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${getExpenseBadge(
+                            exp.category
+                          )}`}
+                        >
+                          {exp.category}
+                        </span>
+                        <span className="text-[11px] font-medium text-[#8A705B]">
+                          {exp.date}
+                        </span>
+                      </div>
+                      <h3 className="mt-1 truncate text-sm font-bold text-[#4A2E1A]">
+                        {exp.merchant}
+                      </h3>
+                    </div>
+                    <p className="shrink-0 text-base font-bold text-[#9A633A]">
+                      NT$ {Number(exp.amount).toLocaleString("zh-TW")}
+                    </p>
+                  </div>
+
+                  {exp.items && exp.items.length > 0 && (
+                    <div className="mt-2.5 space-y-1 rounded-xl border border-[#F4EAE0] bg-[#FFFBF6] px-3 py-2">
+                      {exp.items.map((it) => (
+                        <div
+                          key={it.id}
+                          className="flex items-center justify-between text-xs text-[#5C4432]"
+                        >
+                          <span className="truncate pr-2">{it.name}</span>
+                          <span className="shrink-0 font-semibold text-[#6E4924]">
+                            ${Number(it.amount).toLocaleString("zh-TW")}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {exp.notes && (
+                    <p className="mt-2 text-[11px] text-[#7D634F]">
+                      備註：{exp.notes}
+                    </p>
+                  )}
+
+                  <div className="mt-2.5 flex items-center justify-end gap-2 border-t border-[#F6ECE0] pt-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditExpense(exp)}
+                      className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#8B5732] hover:underline"
+                    >
+                      <span>編輯細項</span>
+                      <ChevronRight className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteExpense(exp.id)}
+                      aria-label="刪除支出"
+                      className="rounded-lg p-1 text-[#B08A72] hover:bg-[#FDECEA] hover:text-[#B43C31]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </article>
+              ))
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* ==================== MODALS ==================== */}
+
+      {/* Paste Text AI Parse Modal (Health Record) */}
+      {showTextModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]">
+          <div className="w-full max-w-[390px] rounded-3xl border border-[#EFE3D4] bg-[#FFFBF6] p-5 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#4A2E1A]">
+                貼上病歷 / 檢驗文字由 AI 整理
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowTextModal(false)}
+                className="rounded-full p-1 text-[#8A705B] hover:bg-[#F3E7D8]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <textarea
+              rows={5}
+              value={rawText}
+              onChange={(e) => setRawText(e.target.value)}
+              placeholder="例如：2026/12/10 幸福動物醫院，因為偶爾軟便看診，醫生開了益生菌與腸胃藥5天，建議兩週後回診..."
+              className="w-full rounded-2xl border border-[#E5D4C1] bg-white p-3 text-sm outline-none focus:border-[#9A633A]"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowTextModal(false)}
+                className="rounded-xl px-4 py-2 text-xs font-semibold text-[#7D634F]"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={aiParsing || !rawText.trim()}
+                onClick={() => callParseApi({ text: rawText })}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#9A633A] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {aiParsing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>AI 自動填入</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create/Edit Health Record Modal */}
+      {showFormModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]">
+          <form
+            onSubmit={handleSaveRecord}
+            className="max-h-[88vh] w-full max-w-[400px] overflow-y-auto rounded-3xl border border-[#EFE3D4] bg-[#FFFBF6] p-5 shadow-xl"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#4A2E1A]">
+                {editingId ? "編輯健康紀錄" : "確認並儲存健康紀錄"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowFormModal(false)}
+                className="rounded-full p-1 text-[#8A705B] hover:bg-[#F3E7D8]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block font-semibold text-[#7A5D47]">
+                    就診日期
+                  </label>
+                  <input
+                    value={formState.date}
+                    onChange={(e) =>
+                      setFormState((s) => ({ ...s, date: e.target.value }))
+                    }
+                    placeholder="2026/12/19"
+                    className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-[#7A5D47]">
+                    分類標籤
+                  </label>
+                  <select
+                    value={formState.category}
+                    onChange={(e) =>
+                      setFormState((s) => ({
+                        ...s,
+                        category: e.target.value as RecordCategory,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                  >
+                    {RECORD_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  就診標題
+                </label>
+                <input
+                  value={formState.title}
+                  onChange={(e) =>
+                    setFormState((s) => ({ ...s, title: e.target.value }))
+                  }
+                  placeholder="例如：年度健檢、腸胃道追蹤"
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  動物醫院
+                </label>
+                <input
+                  value={formState.hospital}
+                  onChange={(e) =>
+                    setFormState((s) => ({ ...s, hospital: e.target.value }))
+                  }
+                  placeholder="例如：幸福動物醫院"
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  診斷重點
+                </label>
+                <textarea
+                  rows={2}
+                  value={formState.diagnosis}
+                  onChange={(e) =>
+                    setFormState((s) => ({ ...s, diagnosis: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  用藥／保健品
+                </label>
+                <input
+                  value={formState.medication}
+                  onChange={(e) =>
+                    setFormState((s) => ({ ...s, medication: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  下次追蹤
+                </label>
+                <input
+                  value={formState.nextFollowUp}
+                  onChange={(e) =>
+                    setFormState((s) => ({
+                      ...s,
+                      nextFollowUp: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                />
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowFormModal(false)}
+                className="rounded-xl px-4 py-2 text-xs font-semibold text-[#7D634F]"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-[#9A633A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#7F4E29]"
+              >
+                儲存紀錄
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Paste Expense Text OCR Modal */}
+      {showExpenseTextModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]">
+          <div className="w-full max-w-[390px] rounded-3xl border border-[#EFE3D4] bg-[#FFFBF6] p-5 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#4A2E1A]">
+                貼上收據明細由 AI OCR 整理
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowExpenseTextModal(false)}
+                className="rounded-full p-1 text-[#8A705B] hover:bg-[#F3E7D8]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <textarea
+              rows={5}
+              value={rawExpenseText}
+              onChange={(e) => setRawExpenseText(e.target.value)}
+              placeholder="例如：2026/12/18 樂活動物醫院 掛號費300 血檢1200 心絲蟲藥450 合計1950"
+              className="w-full rounded-2xl border border-[#E5D4C1] bg-white p-3 text-sm outline-none focus:border-[#9A633A]"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowExpenseTextModal(false)}
+                className="rounded-xl px-4 py-2 text-xs font-semibold text-[#7D634F]"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={ocrLoading || !rawExpenseText.trim()}
+                onClick={() => callExpenseOcrApi({ text: rawExpenseText })}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#9A633A] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {ocrLoading && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
+                <span>AI 自動填入</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create/Edit Expense Modal */}
+      {showExpenseModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]">
+          <form
+            onSubmit={handleSaveExpense}
+            className="max-h-[90vh] w-full max-w-[400px] overflow-y-auto rounded-3xl border border-[#EFE3D4] bg-[#FFFBF6] p-5 shadow-xl"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#4A2E1A]">
+                {editingExpenseId ? "編輯支出與細項" : "新增支出紀錄"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowExpenseModal(false)}
+                className="rounded-full p-1 text-[#8A705B] hover:bg-[#F3E7D8]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="mb-1.5 block font-semibold text-[#7A5D47]">
+                  支出分類
+                </label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {EXPENSE_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setExpCategory(cat)}
+                      className={`rounded-xl border py-1.5 text-[11px] font-bold transition ${
+                        expCategory === cat
+                          ? "border-[#9A633A] bg-[#9A633A] text-white"
+                          : "border-[#E5D4C1] bg-white text-[#6B4E37]"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block font-semibold text-[#7A5D47]">
+                    日期
+                  </label>
+                  <input
+                    value={expDate}
+                    onChange={(e) => setExpDate(e.target.value)}
+                    placeholder="2026/12/19"
+                    className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-[#7A5D47]">
+                    總金額（NT$）
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={expAmount}
+                    onChange={(e) => setExpAmount(e.target.value)}
+                    placeholder="自動加總或手動填"
+                    className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  店家／醫院名稱
+                </label>
+                <input
+                  value={expMerchant}
+                  onChange={(e) => setExpMerchant(e.target.value)}
+                  placeholder="例如：幸福動物醫院、毛孩寵物店"
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                />
+              </div>
+
+              {/* Line Items */}
+              <div className="rounded-2xl border border-[#EFE3D4] bg-white p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="font-bold text-[#6E4924]">支出細項</span>
+                  <div className="flex items-center gap-2">
+                    {expItems.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleSyncTotalFromItems}
+                        className="text-[10px] font-semibold text-[#497B60] hover:underline"
+                      >
+                        依細項加總
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleAddLineItem}
+                      className="inline-flex items-center gap-0.5 rounded-lg bg-[#FAF3EA] px-2 py-0.5 text-[10px] font-bold text-[#8B5732]"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>新增細項</span>
+                    </button>
+                  </div>
+                </div>
+
+                {expItems.length === 0 ? (
+                  <p className="text-[11px] text-[#8A705B]">
+                    尚未新增細項，可點「新增細項」逐筆記錄。
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {expItems.map((item) => (
+                      <div key={item.id} className="flex items-center gap-1.5">
+                        <input
+                          value={item.name}
+                          onChange={(e) =>
+                            handleUpdateLineItem(
+                              item.id,
+                              "name",
+                              e.target.value
+                            )
+                          }
+                          placeholder="品項名稱"
+                          className="min-w-0 flex-1 rounded-lg border border-[#E5D4C1] px-2.5 py-1.5 text-xs outline-none focus:border-[#9A633A]"
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          value={item.amount || ""}
+                          onChange={(e) =>
+                            handleUpdateLineItem(
+                              item.id,
+                              "amount",
+                              e.target.value
+                            )
+                          }
+                          placeholder="金額"
+                          className="w-20 rounded-lg border border-[#E5D4C1] px-2 py-1.5 text-xs outline-none focus:border-[#9A633A]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveLineItem(item.id)}
+                          aria-label="移除細項"
+                          className="rounded-lg p-1 text-[#B08A72] hover:bg-[#FDECEA] hover:text-[#B43C31]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  備註（選填）
+                </label>
+                <input
+                  value={expNotes}
+                  onChange={(e) => setExpNotes(e.target.value)}
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-xs outline-none focus:border-[#9A633A]"
+                />
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowExpenseModal(false)}
+                className="rounded-xl px-4 py-2 text-xs font-semibold text-[#7D634F]"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-[#9A633A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#7F4E29]"
+              >
+                儲存支出
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Export Summary Modal */}
+      {showSummaryModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]">
+          <div className="max-h-[88vh] w-full max-w-[400px] overflow-y-auto rounded-3xl border border-[#EFE3D4] bg-white p-5 shadow-xl">
+            <div className="no-print mb-3 flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#4A2E1A]">
+                就診摘要（看診前提供給獸醫）
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowSummaryModal(false)}
+                className="rounded-full p-1 text-[#8A705B] hover:bg-[#F3E7D8]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <pre className="whitespace-pre-wrap rounded-2xl border border-[#EFE3D4] bg-[#FFFBF6] p-3.5 font-sans text-xs leading-relaxed text-[#4A2E1A]">
+              {summaryPlainText}
+            </pre>
+
+            <div className="no-print mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#9A633A] py-2.5 text-xs font-semibold text-white hover:bg-[#7F4E29]"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                <span>{copiedSummary ? "已複製！" : "複製文字"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#D8C1A8] bg-white py-2.5 text-xs font-semibold text-[#6E4423] hover:bg-[#FAF3EA]"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>列印 / 存 PDF</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function RecordsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-6 text-center text-sm text-[#8A705B]">
+          載入紀錄中...
+        </div>
+      }
+    >
+      <RecordsContent />
+    </Suspense>
+  );
+}
