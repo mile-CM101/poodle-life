@@ -11,18 +11,24 @@ import {
   EyeOff,
   KeyRound,
   Loader2,
+  Palette,
+  Play,
   Plus,
   RefreshCw,
   RotateCcw,
   Share2,
+  Shuffle,
   Smartphone,
   Sparkles,
   Upload,
   X,
 } from "lucide-react";
+import { INTRO_REPLAY_EVENT } from "@/components/IntroSplashOverlay";
 import { PoodleAvatar } from "@/components/PoodleAvatar";
+import { UserFeedbackSection } from "@/components/UserFeedbackSection";
 import { useAppState } from "@/context/AppContext";
 import { APP_VERSION_LABEL } from "@/lib/appVersion";
+import { APP_THEMES } from "@/lib/themes";
 import { PoodleBreed } from "@/types/poodle";
 
 const VERCEL_URL_STORAGE = "poodle-life-vercel-url";
@@ -43,6 +49,8 @@ export default function ProfilePage() {
     activePet,
     geminiApiKey,
     serverKeyConfigured,
+    themeId,
+    setThemeId,
     setGeminiApiKey,
     setActivePetId,
     upsertPet,
@@ -345,6 +353,144 @@ export default function ProfilePage() {
         )}
       </section>
 
+      {/* User Identity & App Improvement Feedback with Auto-Named Image Upload */}
+      <UserFeedbackSection />
+
+      {/* Coolors-style High-Contrast Theme Palette Picker */}
+      {(() => {
+        const activeTheme =
+          APP_THEMES.find((t) => t.id === themeId) ?? APP_THEMES[0];
+        const handleRandomTheme = () => {
+          const others = APP_THEMES.filter((t) => t.id !== themeId);
+          const pick = others[Math.floor(Math.random() * others.length)];
+          if (pick) setThemeId(pick.id);
+        };
+        return (
+          <section className="mb-4 rounded-3xl border border-[#EFE3D4] bg-white p-4 shadow-xs">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-bold text-[#4A2E1A]">
+                <Palette className="h-4 w-4 text-[#9A633A]" />
+                <span>主題色調搭配</span>
+              </h2>
+              <button
+                type="button"
+                onClick={handleRandomTheme}
+                className="inline-flex items-center gap-1 rounded-full bg-[#FAF3EA] px-2.5 py-1 text-[11px] font-bold text-[#7A4B28] transition hover:opacity-85"
+              >
+                <Shuffle className="h-3 w-3" />
+                <span>隨機搭配</span>
+              </button>
+            </div>
+            <p className="mb-3 text-[11px] leading-relaxed text-[#7D634F]">
+              參考 Coolors.co 五色色票風格，每組搭配皆針對文字易讀性與高對比度設計，點擊即可套用至全站。
+            </p>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {APP_THEMES.map((theme) => {
+                const isSelected = theme.id === themeId;
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    onClick={() => setThemeId(theme.id)}
+                    className={`group overflow-hidden rounded-2xl border-2 bg-white text-left transition ${
+                      isSelected
+                        ? "shadow-md"
+                        : "border-[#EAE2D8] hover:-translate-y-0.5 hover:shadow-xs"
+                    }`}
+                    style={{
+                      borderColor: isSelected ? theme.swatches[3] : undefined,
+                    }}
+                  >
+                    {/* Coolors 5-color strip */}
+                    <div className="flex h-12 w-full">
+                      {theme.swatches.map((hex, i) => (
+                        <div
+                          key={`${theme.id}-${i}`}
+                          className="h-full flex-1"
+                          style={{ backgroundColor: hex }}
+                          title={hex}
+                        />
+                      ))}
+                    </div>
+                    <div className="px-2.5 py-2">
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className="truncate text-xs font-bold"
+                          style={{ color: theme.swatches[4] }}
+                        >
+                          {theme.name}
+                        </span>
+                        {isSelected && (
+                          <span
+                            className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-white"
+                            style={{ backgroundColor: theme.swatches[3] }}
+                          >
+                            <Check className="h-2.5 w-2.5 stroke-[3]" />
+                          </span>
+                        )}
+                      </div>
+                      <p
+                        className="mt-0.5 truncate text-[10px]"
+                        style={{ color: theme.muted }}
+                      >
+                        {theme.subtitle}
+                      </p>
+                      <div className="mt-1 flex items-center justify-between gap-1">
+                        <span className="font-mono text-[9px] text-[#7D634F]">
+                          {theme.swatches[3]}
+                        </span>
+                        <span
+                          className="rounded-full px-1.5 py-0.5 text-[9px] font-bold"
+                          style={{
+                            backgroundColor: theme.swatches[1],
+                            color: theme.swatches[4],
+                          }}
+                        >
+                          {theme.contrastNote}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Live readability preview */}
+            <div
+              className="mt-3 rounded-2xl border p-3 transition-colors"
+              style={{
+                backgroundColor: activeTheme.swatches[0],
+                borderColor: activeTheme.swatches[2],
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <p
+                    className="text-xs font-bold"
+                    style={{ color: activeTheme.swatches[4] }}
+                  >
+                    閱讀對比即時預覽：{activeTheme.name}
+                  </p>
+                  <p
+                    className="mt-0.5 text-[11px]"
+                    style={{ color: activeTheme.muted }}
+                  >
+                    標題、內文與按鈕文字皆清晰易讀不吃力。
+                  </p>
+                </div>
+                <span
+                  className="shrink-0 rounded-full px-3 py-1 text-[11px] font-bold text-white"
+                  style={{ backgroundColor: activeTheme.swatches[3] }}
+                >
+                  套用中
+                </span>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
+
       {/* Gemini API Key Settings */}
       <section
         id="gemini-key"
@@ -485,6 +631,17 @@ export default function ProfilePage() {
             <span>匯入備份還原</span>
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            window.dispatchEvent(new Event(INTRO_REPLAY_EVENT));
+          }}
+          className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#E5D4C1] bg-[#FAF3EA] py-2 text-xs font-semibold text-[#7A4B28] hover:opacity-90"
+        >
+          <Play className="h-3.5 w-3.5" />
+          <span>重播開場動畫（5 秒）</span>
+        </button>
 
         <button
           type="button"

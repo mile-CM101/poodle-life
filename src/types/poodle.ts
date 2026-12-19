@@ -143,6 +143,25 @@ export interface FavoriteVet {
   savedAt: string;
 }
 
+export type MealType = "早餐" | "午餐" | "晚餐" | "點心" | "保健品";
+
+export type DietSource = "manual" | "qrcode" | "nfc";
+
+export interface DietRecord {
+  id: string;
+  petId: string;
+  date: string; // YYYY/MM/DD
+  time: string; // HH:mm
+  mealType: MealType;
+  foodName: string;
+  brand?: string;
+  grams?: number;
+  kcal?: number;
+  source: DietSource;
+  rawTag?: string;
+  notes?: string;
+}
+
 export interface CommunityGroup {
   id: string;
   name: string;
@@ -165,4 +184,6 @@ export interface AppState {
   favoriteVets?: FavoriteVet[];
   expenses?: ExpenseItem[];
   favoriteCommunities?: CommunityGroup[];
+  dietRecords?: DietRecord[];
+  userName?: string;
 }

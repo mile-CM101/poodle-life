@@ -8,10 +8,12 @@ import React, {
   useState,
 } from "react";
 import { DEFAULT_APP_STATE } from "@/lib/defaultData";
+import { APP_THEMES, DEFAULT_THEME_ID, ThemeId } from "@/lib/themes";
 import {
   AdvanceCareNote,
   AppState,
   CommunityGroup,
+  DietRecord,
   ExpenseItem,
   FavoriteVet,
   HealthRecord,
@@ -24,6 +26,7 @@ import {
 
 const STORAGE_KEY = "poodle-life-state-v1";
 const GEMINI_KEY_STORAGE = "poodle-life-gemini-key";
+const THEME_STORAGE = "poodle-life-theme-v1";
 
 interface AppContextValue {
   state: AppState;
@@ -31,6 +34,8 @@ interface AppContextValue {
   activePet: PetProfile;
   geminiApiKey: string;
   serverKeyConfigured: boolean;
+  themeId: ThemeId;
+  setThemeId: (id: ThemeId) => void;
   setGeminiApiKey: (key: string) => void;
   setActivePetId: (petId: string) => void;
   upsertPet: (pet: PetProfile) => void;
@@ -55,6 +60,10 @@ interface AppContextValue {
   deleteExpense: (id: string) => void;
   toggleFavoriteCommunity: (group: CommunityGroup) => void;
   isFavoriteCommunity: (id: string) => boolean;
+  addDietRecord: (record: Omit<DietRecord, "id" | "petId">) => string;
+  updateDietRecord: (record: DietRecord) => void;
+  deleteDietRecord: (id: string) => void;
+  setUserName: (name: string) => void;
   importAppState: (rawJson: string) => { ok: boolean; error?: string };
   resetToDemo: () => void;
 }
@@ -70,6 +79,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [geminiApiKey, setGeminiApiKeyState] = useState("");
   const [serverKeyConfigured, setServerKeyConfigured] = useState(false);
+  const [themeId, setThemeIdState] = useState<ThemeId>(DEFAULT_THEME_ID);
 
   useEffect(() => {
     try {
@@ -89,12 +99,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             favoriteVets: parsed.favoriteVets ?? [],
             expenses: parsed.expenses ?? [],
             favoriteCommunities: parsed.favoriteCommunities ?? [],
+            dietRecords: parsed.dietRecords ?? [],
+            userName: parsed.userName ?? "",
           });
         }
       }
       const savedKey = window.localStorage.getItem(GEMINI_KEY_STORAGE);
       if (savedKey) {
         setGeminiApiKeyState(savedKey);
+      }
+      const savedTheme = window.localStorage.getItem(THEME_STORAGE) as ThemeId | null;
+      if (savedTheme && APP_THEMES.some((t) => t.id === savedTheme)) {
+        setThemeIdState(savedTheme);
+        document.documentElement.setAttribute("data-theme", savedTheme);
+      } else {
+        document.documentElement.setAttribute("data-theme", DEFAULT_THEME_ID);
       }
     } catch {
       // Fall back to defaults cleanly
@@ -120,6 +139,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // Ignore quota errors
     }
   }, [state, hydrated]);
+
+  const setThemeId = (id: ThemeId) => {
+    setThemeIdState(id);
+    document.documentElement.setAttribute("data-theme", id);
+    try {
+      window.localStorage.setItem(THEME_STORAGE, id);
+    } catch {
+      // Ignore storage error
+    }
+  };
 
   const setGeminiApiKey = (key: string) => {
     const trimmed = key.trim();
@@ -190,6 +219,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         advanceCareNotes: prev.advanceCareNotes.filter((n) => n.petId !== petId),
         qualityCheckIns: prev.qualityCheckIns.filter((q) => q.petId !== petId),
         expenses: (prev.expenses ?? []).filter((e) => e.petId !== petId),
+        dietRecords: (prev.dietRecords ?? []).filter((d) => d.petId !== petId),
       };
     });
   };
@@ -404,6 +434,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return (state.favoriteCommunities ?? []).some((g) => g.id === id);
   };
 
+  const addDietRecord = (record: Omit<DietRecord, "id" | "petId">) => {
+    const id = makeId("diet");
+    setState((prev) => ({
+      ...prev,
+      dietRecords: [
+        { ...record, id, petId: prev.activePetId },
+        ...(prev.dietRecords ?? []),
+      ],
+    }));
+    return id;
+  };
+
+  const updateDietRecord = (record: DietRecord) => {
+    setState((prev) => ({
+      ...prev,
+      dietRecords: (prev.dietRecords ?? []).map((d) =>
+        d.id === record.id ? record : d
+      ),
+    }));
+  };
+
+  const deleteDietRecord = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      dietRecords: (prev.dietRecords ?? []).filter((d) => d.id !== id),
+    }));
+  };
+
+  const setUserName = (name: string) => {
+    setState((prev) => ({
+      ...prev,
+      userName: name,
+    }));
+  };
+
   const importAppState = (rawJson: string) => {
     try {
       const parsed = JSON.parse(rawJson) as AppState;
@@ -422,6 +487,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         favoriteVets: parsed.favoriteVets ?? [],
         expenses: parsed.expenses ?? [],
         favoriteCommunities: parsed.favoriteCommunities ?? [],
+        dietRecords: parsed.dietRecords ?? [],
+        userName: parsed.userName ?? "",
       });
       return { ok: true };
     } catch {
@@ -441,6 +508,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         activePet,
         geminiApiKey,
         serverKeyConfigured,
+        themeId,
+        setThemeId,
         setGeminiApiKey,
         setActivePetId,
         upsertPet,
@@ -465,6 +534,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         deleteExpense,
         toggleFavoriteCommunity,
         isFavoriteCommunity,
+        addDietRecord,
+        updateDietRecord,
+        deleteDietRecord,
+        setUserName,
         importAppState,
         resetToDemo,
       }}

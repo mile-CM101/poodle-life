@@ -11,6 +11,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { CuteCameraFab } from "@/components/CuteCameraFab";
+import { IntroSplashOverlay } from "@/components/IntroSplashOverlay";
 
 const NAV_ITEMS = [
   { href: "/", label: "首頁", icon: Home },
@@ -68,6 +69,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </ul>
         </nav>
+
+        {/* First-launch 5-second opening splash & animation */}
+        <IntroSplashOverlay />
       </div>
     </div>
   );

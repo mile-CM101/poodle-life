@@ -768,10 +768,13 @@ function PlanContent() {
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
                 <h2 className="text-base font-bold text-[#4A2E1A]">
                   {viewYear} 年 {viewMonth + 1} 月
                 </h2>
+                <span className="rounded-full bg-[#EAF4EE] px-2 py-0.5 text-[10px] font-bold text-[#2E5341]">
+                  照護行程日曆
+                </span>
                 <button
                   type="button"
                   onClick={handleGoToday}

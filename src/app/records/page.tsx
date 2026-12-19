@@ -11,6 +11,7 @@ import {
   ClipboardList,
   Copy,
   FileText,
+  Flame,
   HelpCircle,
   Hospital,
   List,
@@ -18,21 +19,34 @@ import {
   Pill,
   Plus,
   Printer,
+  QrCode,
+  Radio,
   Sparkles,
   Stethoscope,
   Trash2,
   Upload,
+  Utensils,
   Wallet,
   X,
 } from "lucide-react";
-import { useAppState } from "@/context/AppContext";
 import {
+  DietScannerModal,
+  ScannedDietPayload,
+} from "@/components/DietScannerModal";
+import { useAppState } from "@/context/AppContext";
+import { getLifeStageInfo } from "@/lib/careCalc";
+import {
+  DietRecord,
+  DietSource,
   ExpenseCategory,
   ExpenseItem,
   ExpenseLineItem,
   HealthRecord,
+  MealType,
   RecordCategory,
 } from "@/types/poodle";
+
+const MEAL_TYPES: MealType[] = ["早餐", "午餐", "晚餐", "點心", "保健品"];
 
 const RECORD_CATEGORIES: RecordCategory[] = [
   "健檢",
@@ -100,12 +114,16 @@ function RecordsContent() {
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab");
 
-  const [mainTab, setMainTab] = useState<"health" | "expenses">(
-    initialTab === "expenses" ? "expenses" : "health"
+  const [mainTab, setMainTab] = useState<"health" | "diet" | "expenses">(
+    initialTab === "expenses" || initialTab === "diet" ? initialTab : "health"
   );
 
   useEffect(() => {
-    if (initialTab === "expenses" || initialTab === "health") {
+    if (
+      initialTab === "expenses" ||
+      initialTab === "health" ||
+      initialTab === "diet"
+    ) {
       setMainTab(initialTab);
     }
   }, [initialTab]);
@@ -120,7 +138,131 @@ function RecordsContent() {
     addExpense,
     updateExpense,
     deleteExpense,
+    addDietRecord,
+    updateDietRecord,
+    deleteDietRecord,
   } = useAppState();
+
+  const lifeStage = useMemo(() => getLifeStageInfo(activePet), [activePet]);
+
+  // --- Diet records state ---
+  const [dietScanMode, setDietScanMode] = useState<"qrcode" | "nfc" | null>(
+    null
+  );
+  const [showDietModal, setShowDietModal] = useState(false);
+  const [editingDietId, setEditingDietId] = useState<string | null>(null);
+  const [dietDate, setDietDate] = useState(
+    new Date().toISOString().slice(0, 10).replaceAll("-", "/")
+  );
+  const [dietTime, setDietTime] = useState("08:00");
+  const [dietMealType, setDietMealType] = useState<MealType>("早餐");
+  const [dietFoodName, setDietFoodName] = useState("");
+  const [dietBrand, setDietBrand] = useState("");
+  const [dietGrams, setDietGrams] = useState("");
+  const [dietKcal, setDietKcal] = useState("");
+  const [dietSource, setDietSource] = useState<DietSource>("manual");
+  const [dietRawTag, setDietRawTag] = useState("");
+  const [dietNotes, setDietNotes] = useState("");
+
+  const petDietRecords = useMemo(() => {
+    return (state.dietRecords ?? [])
+      .filter((d) => d.petId === activePet.id)
+      .sort((a, b) =>
+        `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`)
+      );
+  }, [state.dietRecords, activePet.id]);
+
+  const todayDietSlash = new Date().toISOString().slice(0, 10).replaceAll("-", "/");
+  const todayDietTotals = useMemo(() => {
+    const todays = petDietRecords.filter((d) => d.date === todayDietSlash);
+    return {
+      kcal: todays.reduce((acc, d) => acc + (Number(d.kcal) || 0), 0),
+      grams: todays.reduce((acc, d) => acc + (Number(d.grams) || 0), 0),
+      count: todays.length,
+    };
+  }, [petDietRecords, todayDietSlash]);
+
+  const openBlankDiet = () => {
+    const now = new Date();
+    setEditingDietId(null);
+    setDietDate(now.toISOString().slice(0, 10).replaceAll("-", "/"));
+    setDietTime(
+      `${String(now.getHours()).padStart(2, "0")}:${String(
+        now.getMinutes()
+      ).padStart(2, "0")}`
+    );
+    setDietMealType("早餐");
+    setDietFoodName("");
+    setDietBrand("");
+    setDietGrams("");
+    setDietKcal("");
+    setDietSource("manual");
+    setDietRawTag("");
+    setDietNotes("");
+    setShowDietModal(true);
+  };
+
+  const openEditDiet = (d: DietRecord) => {
+    setEditingDietId(d.id);
+    setDietDate(d.date);
+    setDietTime(d.time);
+    setDietMealType(d.mealType);
+    setDietFoodName(d.foodName);
+    setDietBrand(d.brand || "");
+    setDietGrams(d.grams ? String(d.grams) : "");
+    setDietKcal(d.kcal ? String(d.kcal) : "");
+    setDietSource(d.source);
+    setDietRawTag(d.rawTag || "");
+    setDietNotes(d.notes || "");
+    setShowDietModal(true);
+  };
+
+  const handleDietDetected = (payload: ScannedDietPayload) => {
+    const now = new Date();
+    setDietScanMode(null);
+    setEditingDietId(null);
+    setDietDate(now.toISOString().slice(0, 10).replaceAll("-", "/"));
+    setDietTime(
+      `${String(now.getHours()).padStart(2, "0")}:${String(
+        now.getMinutes()
+      ).padStart(2, "0")}`
+    );
+    setDietMealType(payload.mealType || "晚餐");
+    setDietFoodName(payload.foodName);
+    setDietBrand(payload.brand || "");
+    setDietGrams(payload.grams ? String(payload.grams) : "");
+    setDietKcal(payload.kcal ? String(payload.kcal) : "");
+    setDietSource(payload.source);
+    setDietRawTag(payload.rawTag);
+    setDietNotes(payload.notes || "");
+    setShowDietModal(true);
+  };
+
+  const handleSaveDiet = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dietFoodName.trim()) return;
+    const payload: Omit<DietRecord, "id" | "petId"> = {
+      date:
+        dietDate.trim() ||
+        new Date().toISOString().slice(0, 10).replaceAll("-", "/"),
+      time: dietTime.trim() || "08:00",
+      mealType: dietMealType,
+      foodName: dietFoodName.trim(),
+      brand: dietBrand.trim() || undefined,
+      grams: dietGrams ? Math.max(0, Number(dietGrams) || 0) : undefined,
+      kcal: dietKcal ? Math.max(0, Number(dietKcal) || 0) : undefined,
+      source: dietSource,
+      rawTag: dietRawTag.trim() || undefined,
+      notes: dietNotes.trim() || undefined,
+    };
+    if (editingDietId) {
+      updateDietRecord({ ...payload, id: editingDietId, petId: activePet.id });
+    } else {
+      const newId = addDietRecord(payload);
+      setNewlyAddedIds((prev) => [newId, ...prev]);
+    }
+    setShowDietModal(false);
+  };
 
   // --- Health records state ---
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -559,7 +701,11 @@ function RecordsContent() {
           <ChevronLeft className="h-5 w-5" />
         </Link>
         <h1 className="text-lg font-bold text-[#4A2E1A]">
-          {mainTab === "health" ? "健康紀錄" : "支出紀錄"}
+          {mainTab === "health"
+            ? "健康紀錄"
+            : mainTab === "diet"
+              ? "飲食紀錄"
+              : "支出紀錄"}
         </h1>
         <button
           type="button"
@@ -571,12 +717,12 @@ function RecordsContent() {
         </button>
       </header>
 
-      {/* Main Segmented Toggle: 健康病歷 | 支出 */}
-      <div className="no-print mb-4 grid grid-cols-2 gap-2 rounded-2xl border border-[#EFE3D4] bg-[#FBF2E6] p-1.5">
+      {/* Main Segmented Toggle: 健康病歷 | 飲食紀錄 | 支出 */}
+      <div className="no-print mb-4 grid grid-cols-3 gap-1.5 rounded-2xl border border-[#EFE3D4] bg-[#FBF2E6] p-1.5">
         <button
           type="button"
           onClick={() => setMainTab("health")}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
+          className={`flex items-center justify-center gap-1 rounded-xl py-2 text-xs font-bold transition ${
             mainTab === "health"
               ? "bg-[#9A633A] text-white shadow-xs"
               : "text-[#7A5D47] hover:bg-white/70"
@@ -587,8 +733,20 @@ function RecordsContent() {
         </button>
         <button
           type="button"
+          onClick={() => setMainTab("diet")}
+          className={`flex items-center justify-center gap-1 rounded-xl py-2 text-xs font-bold transition ${
+            mainTab === "diet"
+              ? "bg-[#9A633A] text-white shadow-xs"
+              : "text-[#7A5D47] hover:bg-white/70"
+          }`}
+        >
+          <Utensils className="h-3.5 w-3.5" />
+          <span>飲食紀錄</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setMainTab("expenses")}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
+          className={`flex items-center justify-center gap-1 rounded-xl py-2 text-xs font-bold transition ${
             mainTab === "expenses"
               ? "bg-[#9A633A] text-white shadow-xs"
               : "text-[#7A5D47] hover:bg-white/70"
@@ -603,7 +761,9 @@ function RecordsContent() {
         <div className="no-print mb-3 rounded-2xl border border-[#EBD8C3] bg-[#FFF4E5] px-3.5 py-2.5 text-xs leading-relaxed text-[#6E4B2E]">
           {mainTab === "health"
             ? "你可以直接拍下動物醫院收據或檢驗報告，讓 Gemini AI 自動整理成結構化時間軸；看診前按下方「匯出就診摘要」即可一鍵複製或列印給獸醫看！"
-            : "在「支出」頁面可以手動輸入 8 大分類與消費細項，也能直接拍照／上傳發票與收據，由 AI OCR 自動辨識細項金額！"}
+            : mainTab === "diet"
+              ? "支援「QR Code 掃描」與「NFC 感應讀取」飼料罐／碗旁標籤快速記錄每餐克數與熱量，也能手動新增與用日曆檢視。"
+              : "在「支出」頁面可以手動輸入 8 大分類與消費細項，也能直接拍照／上傳發票與收據，由 AI OCR 自動辨識細項金額！"}
         </div>
       )}
 
@@ -739,9 +899,12 @@ function RecordsContent() {
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
                   <span className="text-sm font-bold text-[#4A2E1A]">
                     {calYear} 年 {calMonth + 1} 月
+                  </span>
+                  <span className="rounded-full bg-[#FDF3F0] px-2 py-0.5 text-[10px] font-bold text-[#9E3D26]">
+                    健康病歷日曆
                   </span>
                   <button
                     type="button"
@@ -770,15 +933,13 @@ function RecordsContent() {
               <div className="grid grid-cols-7 gap-1">
                 {calendarCells.map((cell, idx) => {
                   if (!cell.day || !cell.dateKey) {
-                    return <div key={`hc-e-${idx}`} className="h-10" />;
+                    return <div key={`hc-e-${idx}`} className="h-11" />;
                   }
-                  const hasRec = petRecords.some(
+                  const dayRecs = petRecords.filter(
                     (r) => normalizeDateKey(r.date) === cell.dateKey
                   );
-                  const hasNewRec = petRecords.some(
-                    (r) =>
-                      normalizeDateKey(r.date) === cell.dateKey &&
-                      newlyAddedIds.includes(r.id)
+                  const hasNewRec = dayRecs.some((r) =>
+                    newlyAddedIds.includes(r.id)
                   );
                   const isSel = cell.dateKey === selectedDateKey;
                   const isToday = cell.dateKey === todayKey;
@@ -787,7 +948,7 @@ function RecordsContent() {
                       key={cell.dateKey}
                       type="button"
                       onClick={() => setSelectedDateKey(cell.dateKey!)}
-                      className={`flex h-10 flex-col items-center justify-center rounded-xl border text-xs font-semibold transition ${
+                      className={`flex h-11 flex-col items-center justify-center rounded-xl border text-xs font-semibold transition ${
                         isSel
                           ? "border-[#9A633A] bg-[#9A633A] text-white"
                           : isToday
@@ -796,20 +957,43 @@ function RecordsContent() {
                       }`}
                     >
                       <span>{cell.day}</span>
-                      {hasRec && (
-                        <span
-                          className={`mt-0.5 h-1.5 w-1.5 rounded-full ${
-                            hasNewRec
-                              ? "bg-[#D97706]"
-                              : isSel
-                                ? "bg-[#FFE2A8]"
-                                : "bg-[#C95C42]"
-                          }`}
-                        />
+                      {dayRecs.length > 0 && (
+                        <div className="mt-0.5 flex items-center gap-0.5">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              isSel
+                                ? "bg-white"
+                                : hasNewRec
+                                  ? "bg-[#D97706]"
+                                  : "bg-[#B67E52]"
+                            }`}
+                          />
+                          {dayRecs.length > 1 && (
+                            <span
+                              className={`text-[8px] font-bold leading-none ${
+                                isSel ? "text-white" : "text-[#8B5732]"
+                              }`}
+                            >
+                              {dayRecs.length}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </button>
                   );
                 })}
+              </div>
+              <div className="mt-2.5 flex items-center justify-between border-t border-[#F4ECE1] pt-2 text-[11px] text-[#7A5D47]">
+                <span>已選日期：{selectedDateKey.replaceAll("-", "/")}</span>
+                <span>
+                  共{" "}
+                  {
+                    petRecords.filter(
+                      (r) => normalizeDateKey(r.date) === selectedDateKey
+                    ).length
+                  }{" "}
+                  筆紀錄
+                </span>
               </div>
             </section>
           )}
@@ -1111,9 +1295,12 @@ function RecordsContent() {
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
                   <span className="text-sm font-bold text-[#4A2E1A]">
                     {calYear} 年 {calMonth + 1} 月
+                  </span>
+                  <span className="rounded-full bg-[#F5E6D3] px-2 py-0.5 text-[10px] font-bold text-[#7A4B28]">
+                    支出記帳日曆
                   </span>
                   <button
                     type="button"
@@ -1296,7 +1483,462 @@ function RecordsContent() {
         </div>
       )}
 
+      {/* ==================== TAB 2: DIET RECORDS (QR Code / NFC) ==================== */}
+      {mainTab === "diet" && (
+        <div className="space-y-4">
+          {/* Daily kcal Summary */}
+          <section className="rounded-3xl border border-[#EFE3D4] bg-gradient-to-br from-[#FFFDF9] to-[#F9EFE0] p-4 shadow-xs">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-[#8A705B]">
+                  今日飲食攝取（{todayDietSlash}）
+                </p>
+                <p className="mt-0.5 flex items-baseline gap-2 text-2xl font-bold text-[#4A2E1A]">
+                  <span>{todayDietTotals.kcal} kcal</span>
+                  <span className="text-xs font-semibold text-[#8A705B]">
+                    / 建議 {lifeStage.kcalRange}
+                  </span>
+                </p>
+                <p className="mt-1 text-[11px] text-[#7D634F]">
+                  共 {todayDietTotals.count} 筆紀錄・約 {todayDietTotals.grams} g
+                </p>
+              </div>
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F2DFC6] text-[#8B5732]">
+                <Flame className="h-5 w-5" />
+              </span>
+            </div>
+          </section>
+
+          {/* QR Code / NFC / Manual Add Actions */}
+          <section className="rounded-3xl border border-[#EFE3D4] bg-[#FBF2E6] p-4 shadow-xs">
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDietScanMode("qrcode")}
+                className="flex items-center justify-center gap-1.5 rounded-2xl bg-[#9A633A] px-3 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#7F4E29]"
+              >
+                <QrCode className="h-4 w-4" />
+                <span>掃描 QR Code</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDietScanMode("nfc")}
+                className="flex items-center justify-center gap-1.5 rounded-2xl bg-[#497B60] px-3 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#3A654E]"
+              >
+                <Radio className="h-4 w-4" />
+                <span>NFC 感應讀取</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={openBlankDiet}
+              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#E6D3BD] bg-white py-2 text-xs font-bold text-[#6F4B2F] hover:bg-[#FFF9F2]"
+            >
+              <Plus className="h-3.5 w-3.5 text-[#9A633A]" />
+              <span>手動新增飲食紀錄</span>
+            </button>
+          </section>
+
+          {/* Diet View Switcher */}
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[15px] font-bold text-[#4A2E1A]">
+              {viewMode === "calendar"
+                ? `${selectedDateKey.replaceAll("-", "/")} 飲食`
+                : "飲食紀錄清單"}
+            </h2>
+            <div className="flex items-center gap-1 rounded-xl border border-[#EFE3D4] bg-white p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  viewMode === "list"
+                    ? "bg-[#9A633A] text-white"
+                    : "text-[#7A5D47] hover:bg-[#FAF3EA]"
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                <span>清單</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("calendar")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  viewMode === "calendar"
+                    ? "bg-[#9A633A] text-white"
+                    : "text-[#7A5D47] hover:bg-[#FAF3EA]"
+                }`}
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                <span>日曆</span>
+              </button>
+            </div>
+          </div>
+
+          {viewMode === "calendar" && (
+            <section className="rounded-3xl border border-[#EFE3D4] bg-white p-4 shadow-xs">
+              <div className="mb-2.5 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={handlePrevCalMonth}
+                  aria-label="上個月"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#EFE3D4] bg-[#FFFBF6] text-[#5C3A21]"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  <span className="text-sm font-bold text-[#4A2E1A]">
+                    {calYear} 年 {calMonth + 1} 月
+                  </span>
+                  <span className="rounded-full bg-[#EAF4EE] px-2 py-0.5 text-[10px] font-bold text-[#2E5341]">
+                    飲食紀錄日曆
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleGoCalToday}
+                    className="rounded-full border border-[#E5D3BE] bg-[#FFFBF6] px-2 py-0.5 text-[10px] font-bold text-[#8B5732]"
+                  >
+                    今天
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleNextCalMonth}
+                  aria-label="下個月"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#EFE3D4] bg-[#FFFBF6] text-[#5C3A21]"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-bold text-[#8A705B]">
+                {["日", "一", "二", "三", "四", "五", "六"].map((w) => (
+                  <span key={w} className="py-0.5">
+                    {w}
+                  </span>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {calendarCells.map((cell, idx) => {
+                  if (!cell.day || !cell.dateKey) {
+                    return <div key={`dc-e-${idx}`} className="h-12" />;
+                  }
+                  const dayDiets = petDietRecords.filter(
+                    (d) => normalizeDateKey(d.date) === cell.dateKey
+                  );
+                  const dayKcal = dayDiets.reduce(
+                    (acc, d) => acc + (Number(d.kcal) || 0),
+                    0
+                  );
+                  const hasNewDiet = dayDiets.some((d) =>
+                    newlyAddedIds.includes(d.id)
+                  );
+                  const isSel = cell.dateKey === selectedDateKey;
+                  const isToday = cell.dateKey === todayKey;
+                  return (
+                    <button
+                      key={cell.dateKey}
+                      type="button"
+                      onClick={() => setSelectedDateKey(cell.dateKey!)}
+                      className={`flex h-12 flex-col items-center justify-center rounded-xl border text-xs font-semibold transition ${
+                        isSel
+                          ? "border-[#9A633A] bg-[#9A633A] text-white"
+                          : isToday
+                            ? "border-[#B67E52] bg-[#FAF0E3] text-[#5C3A21]"
+                            : "border-transparent bg-[#FFFDF9] text-[#4A2E1A] hover:bg-[#FAF3EA]"
+                      }`}
+                    >
+                      <span>{cell.day}</span>
+                      {dayDiets.length > 0 && (
+                        <span
+                          className={`mt-0.5 text-[9px] font-bold leading-none ${
+                            isSel
+                              ? "text-[#FFE2A8]"
+                              : hasNewDiet
+                                ? "text-[#D97706]"
+                                : "text-[#497B60]"
+                          }`}
+                        >
+                          {dayKcal > 0 ? `${dayKcal}k` : `${dayDiets.length}筆`}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {(() => {
+            const displayDiets =
+              viewMode === "calendar"
+                ? petDietRecords.filter(
+                    (d) => normalizeDateKey(d.date) === selectedDateKey
+                  )
+                : petDietRecords;
+            return (
+              <section className="space-y-3">
+                {displayDiets.length === 0 ? (
+                  <div className="rounded-2xl border border-[#EFE3D4] bg-white p-5 text-center text-xs text-[#8A705B]">
+                    {viewMode === "calendar"
+                      ? `${selectedDateKey.replaceAll("-", "/")} 沒有飲食紀錄。`
+                      : "尚無飲食紀錄，點擊上方 QR Code、NFC 或手動新增開始記錄吧！"}
+                  </div>
+                ) : (
+                  displayDiets.map((d) => {
+                    const isNew = newlyAddedIds.includes(d.id);
+                    const sourceMeta =
+                      d.source === "qrcode"
+                        ? {
+                            label: "QR Code",
+                            cls: "bg-[#E8F2F3] text-[#355256]",
+                          }
+                        : d.source === "nfc"
+                          ? {
+                              label: "NFC 感應",
+                              cls: "bg-[#EAF4EE] text-[#2E5341]",
+                            }
+                          : {
+                              label: "手動輸入",
+                              cls: "bg-[#F6EFE8] text-[#6B4E37]",
+                            };
+                    return (
+                      <article
+                        key={d.id}
+                        className={`rounded-2xl p-3.5 transition ${
+                          isNew
+                            ? "border-2 border-[#D9964E] bg-[#FFF4E0] shadow-sm"
+                            : "border border-[#EFE3D4] bg-white shadow-xs"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {isNew && (
+                                <span className="rounded-full bg-[#D97706] px-2 py-0.5 text-[10px] font-bold text-white">
+                                  NEW 新增
+                                </span>
+                              )}
+                              <span className="rounded-full bg-[#9A633A] px-2 py-0.5 text-[10px] font-bold text-white">
+                                {d.mealType}
+                              </span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${sourceMeta.cls}`}
+                              >
+                                {sourceMeta.label}
+                              </span>
+                              <span className="text-[11px] text-[#8A705B]">
+                                {d.date} {d.time}
+                              </span>
+                            </div>
+                            <h3 className="mt-1 text-sm font-bold text-[#4A2E1A]">
+                              {d.foodName}
+                            </h3>
+                            {d.brand && (
+                              <p className="text-[11px] text-[#7D634F]">
+                                品牌：{d.brand}
+                              </p>
+                            )}
+                          </div>
+                          <div className="shrink-0 text-right">
+                            {d.kcal !== undefined && (
+                              <p className="text-sm font-bold text-[#9A633A]">
+                                {d.kcal} kcal
+                              </p>
+                            )}
+                            {d.grams !== undefined && (
+                              <p className="text-[11px] text-[#8A705B]">
+                                {d.grams} g
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {d.notes && (
+                          <p className="mt-1.5 text-[11px] text-[#7D634F]">
+                            備註：{d.notes}
+                          </p>
+                        )}
+
+                        <div className="mt-2.5 flex items-center justify-end gap-2 border-t border-[#F6ECE0] pt-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditDiet(d)}
+                            className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#8B5732] hover:underline"
+                          >
+                            <span>編輯</span>
+                            <ChevronRight className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteDietRecord(d.id)}
+                            aria-label="刪除飲食紀錄"
+                            className="rounded-lg p-1 text-[#B08A72] hover:bg-[#FDECEA] hover:text-[#B43C31]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })
+                )}
+              </section>
+            );
+          })()}
+        </div>
+      )}
+
       {/* ==================== MODALS ==================== */}
+
+      {/* QR Code / NFC Diet Scanner Modal */}
+      <DietScannerModal
+        mode={dietScanMode}
+        onClose={() => setDietScanMode(null)}
+        onDetected={handleDietDetected}
+      />
+
+      {/* Create/Edit Diet Record Modal */}
+      {showDietModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]">
+          <form
+            onSubmit={handleSaveDiet}
+            className="max-h-[90vh] w-full max-w-[395px] overflow-y-auto rounded-3xl border border-[#EFE3D4] bg-[#FFFBF6] p-5 shadow-xl"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#4A2E1A]">
+                {editingDietId ? "編輯飲食紀錄" : "確認並儲存飲食紀錄"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowDietModal(false)}
+                className="rounded-full p-1 text-[#8A705B]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="flex flex-wrap gap-1.5">
+                {MEAL_TYPES.map((mt) => (
+                  <button
+                    key={mt}
+                    type="button"
+                    onClick={() => setDietMealType(mt)}
+                    className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                      dietMealType === mt
+                        ? "bg-[#9A633A] text-white"
+                        : "border border-[#E5D4C1] bg-white text-[#6B4E37]"
+                    }`}
+                  >
+                    {mt}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block font-semibold text-[#7A5D47]">
+                    日期
+                  </label>
+                  <input
+                    value={dietDate}
+                    onChange={(e) => setDietDate(e.target.value)}
+                    className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-xs outline-none"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-[#7A5D47]">
+                    時間
+                  </label>
+                  <input
+                    type="time"
+                    value={dietTime}
+                    onChange={(e) => setDietTime(e.target.value)}
+                    className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-xs outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  食物／飼料名稱
+                </label>
+                <input
+                  value={dietFoodName}
+                  onChange={(e) => setDietFoodName(e.target.value)}
+                  placeholder="例：低敏魚肉小型犬配方"
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  品牌（選填）
+                </label>
+                <input
+                  value={dietBrand}
+                  onChange={(e) => setDietBrand(e.target.value)}
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-xs outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block font-semibold text-[#7A5D47]">
+                    份量（克 g）
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={dietGrams}
+                    onChange={(e) => setDietGrams(e.target.value)}
+                    className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-xs outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-[#7A5D47]">
+                    熱量（kcal）
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={dietKcal}
+                    onChange={(e) => setDietKcal(e.target.value)}
+                    className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-xs outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  備註（選填）
+                </label>
+                <input
+                  value={dietNotes}
+                  onChange={(e) => setDietNotes(e.target.value)}
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-xs outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowDietModal(false)}
+                className="rounded-xl px-4 py-2 text-xs font-semibold text-[#7D634F]"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-[#9A633A] px-5 py-2 text-xs font-bold text-white"
+              >
+                儲存飲食
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Paste Text AI Parse Modal (Health Record) */}
       {showTextModal && (

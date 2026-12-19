@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ExternalLink,
+  Link2,
+  PencilLine,
   Plus,
   Search,
   Sparkles,
@@ -12,6 +14,9 @@ import {
 } from "lucide-react";
 import { useAppState } from "@/context/AppContext";
 import { CommunityGroup } from "@/types/poodle";
+
+const CUSTOM_COMMUNITIES_STORAGE = "poodle-life-custom-communities-v1";
+const URL_OVERRIDES_STORAGE = "poodle-life-community-overrides-v1";
 
 const SUGGESTED_KEYWORDS = [
   "貴賓犬",
@@ -24,6 +29,35 @@ const SUGGESTED_KEYWORDS = [
   "走失協尋",
 ];
 
+function normalizeExternalUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+function buildFbGroupSearchUrl(keyword: string): string {
+  return `https://www.google.com/search?q=${encodeURIComponent(
+    `site:facebook.com/groups ${keyword}`
+  )}`;
+}
+
+function buildFbInAppSearchUrl(keyword: string): string {
+  return `https://www.facebook.com/search/top/?q=${encodeURIComponent(
+    `${keyword} 社團`
+  )}`;
+}
+
+function buildLineOpenChatSearchUrl(keyword: string): string {
+  return `https://www.google.com/search?q=${encodeURIComponent(
+    `site:line.me/ti/g2 ${keyword}`
+  )}`;
+}
+
+function isDirectFbGroupUrl(url: string): boolean {
+  return /^https?:\/\/(www\.|m\.)?facebook\.com\/groups\/[^/?#]+/i.test(url);
+}
+
 const CURATED_COMMUNITIES: CommunityGroup[] = [
   {
     id: "comm-1",
@@ -33,7 +67,7 @@ const CURATED_COMMUNITIES: CommunityGroup[] = [
     description:
       "分享貴賓犬日常照護、美容造型靈感、刷牙經驗與各地推薦動物醫院。",
     tags: ["貴賓犬", "玩具貴賓", "茶杯貴賓"],
-    url: "https://www.facebook.com/search/groups/?q=%E8%B2%B4%E8%B3%93%E7%8A%AC",
+    url: buildFbGroupSearchUrl("台灣 貴賓犬 交流"),
   },
   {
     id: "comm-2",
@@ -43,7 +77,7 @@ const CURATED_COMMUNITIES: CommunityGroup[] = [
     description:
       "交流 7 歲以上熟齡毛孩防滑居家、飲食調整、生活品質評估與安寧經驗。",
     tags: ["老犬照護", "膝關節保養", "貴賓犬"],
-    url: "https://line.me/ti/g2/",
+    url: buildLineOpenChatSearchUrl("老犬 照護 狗狗"),
   },
   {
     id: "comm-3",
@@ -73,7 +107,7 @@ const CURATED_COMMUNITIES: CommunityGroup[] = [
     description:
       "專注討論膝蓋骨異位術後照護、居家復健、洗牙評估與保險理賠經驗。",
     tags: ["膝關節保養", "老犬照護", "茶杯貴賓"],
-    url: "https://www.facebook.com/search/groups/?q=%E5%B0%8F%E5%9E%8B%E7%8A%AC%20%E8%86%9D%E9%97%9C%E7%AF%80",
+    url: buildFbGroupSearchUrl("台灣 小型犬 膝關節 牙周 照護"),
   },
   {
     id: "comm-6",
@@ -83,7 +117,7 @@ const CURATED_COMMUNITIES: CommunityGroup[] = [
     description:
       "第一時間擴散毛孩協尋啟事、提供晶片協尋與社區熱心志工轉貼協助。",
     tags: ["走失協尋", "貴賓犬"],
-    url: "https://www.facebook.com/search/groups/?q=%E5%AF%B5%E7%89%A9%20%E8%B5%B0%E5%A4%B1%20%E5%8D%94%E5%B0%8B",
+    url: buildFbGroupSearchUrl("台灣 寵物 走失 協尋 救援"),
   },
 ];
 
@@ -104,13 +138,78 @@ export function CommunityAssistantTab() {
   const { state, toggleFavoriteCommunity, isFavoriteCommunity } = useAppState();
   const [searchText, setSearchText] = useState("");
   const [customGroups, setCustomGroups] = useState<CommunityGroup[]>([]);
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [urlOverrides, setUrlOverrides] = useState<Record<string, string>>({});
+  const [storageHydrated, setStorageHydrated] = useState(false);
 
+  const [showAddModal, setShowAddModal] = useState(false);
   const [newName, setNewName] = useState("");
   const [newPlatform, setNewPlatform] =
     useState<CommunityGroup["platform"]>("Facebook");
   const [newDesc, setNewDesc] = useState("");
   const [newUrl, setNewUrl] = useState("");
+
+  const [editingGroup, setEditingGroup] = useState<CommunityGroup | null>(null);
+  const [editUrlInput, setEditUrlInput] = useState("");
+
+  useEffect(() => {
+    try {
+      const savedCustom = window.localStorage.getItem(
+        CUSTOM_COMMUNITIES_STORAGE
+      );
+      if (savedCustom) {
+        const parsed = JSON.parse(savedCustom) as CommunityGroup[];
+        if (Array.isArray(parsed)) setCustomGroups(parsed);
+      }
+      const savedOverrides = window.localStorage.getItem(URL_OVERRIDES_STORAGE);
+      if (savedOverrides) {
+        const parsed = JSON.parse(savedOverrides) as Record<string, string>;
+        if (parsed && typeof parsed === "object") setUrlOverrides(parsed);
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      setStorageHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!storageHydrated) return;
+    try {
+      window.localStorage.setItem(
+        CUSTOM_COMMUNITIES_STORAGE,
+        JSON.stringify(customGroups)
+      );
+      window.localStorage.setItem(
+        URL_OVERRIDES_STORAGE,
+        JSON.stringify(urlOverrides)
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [customGroups, urlOverrides, storageHydrated]);
+
+  const curatedById = useMemo(
+    () => new Map(CURATED_COMMUNITIES.map((g) => [g.id, g])),
+    []
+  );
+
+  const getEffectiveUrl = (group: CommunityGroup): string => {
+    const override = urlOverrides[group.id];
+    if (override) return normalizeExternalUrl(override);
+    const raw = normalizeExternalUrl(group.url);
+    // Upgrade legacy broken facebook.com/search/groups/ URLs stored in old favorites
+    if (
+      raw.includes("facebook.com/search/groups/") ||
+      raw === "https://line.me/ti/g2/"
+    ) {
+      const curated = curatedById.get(group.id);
+      if (curated) return curated.url;
+      return group.platform === "LINE 社群"
+        ? buildLineOpenChatSearchUrl(group.name)
+        : buildFbGroupSearchUrl(group.name);
+    }
+    return raw;
+  };
 
   const favoriteCommunities = useMemo(
     () => state.favoriteCommunities ?? [],
@@ -139,6 +238,20 @@ export function CommunityAssistantTab() {
   const handleAddCustomGroup = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
+    const normalizedInputUrl = normalizeExternalUrl(newUrl);
+    const fallbackUrl =
+      newPlatform === "Facebook"
+        ? buildFbGroupSearchUrl(newName.trim())
+        : newPlatform === "LINE 社群"
+          ? buildLineOpenChatSearchUrl(newName.trim())
+          : newPlatform === "Dcard"
+            ? `https://www.dcard.tw/f/pet?query=${encodeURIComponent(
+                newName.trim()
+              )}`
+            : `https://www.threads.net/search?q=${encodeURIComponent(
+                newName.trim()
+              )}`;
+
     const newGroup: CommunityGroup = {
       id: `comm-custom-${Date.now()}`,
       name: newName.trim(),
@@ -146,11 +259,7 @@ export function CommunityAssistantTab() {
       badge: "自訂社團",
       description: newDesc.trim() || "使用者自訂的毛小孩交流社團。",
       tags: ["貴賓犬"],
-      url:
-        newUrl.trim() ||
-        `https://www.facebook.com/search/groups/?q=${encodeURIComponent(
-          newName.trim()
-        )}`,
+      url: normalizedInputUrl || fallbackUrl,
     };
     setCustomGroups((prev) => [newGroup, ...prev]);
     toggleFavoriteCommunity(newGroup);
@@ -158,6 +267,28 @@ export function CommunityAssistantTab() {
     setNewDesc("");
     setNewUrl("");
     setShowAddModal(false);
+  };
+
+  const openEditUrlModal = (group: CommunityGroup) => {
+    setEditingGroup(group);
+    setEditUrlInput(urlOverrides[group.id] || "");
+  };
+
+  const handleSaveEditUrl = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingGroup) return;
+    const normalized = normalizeExternalUrl(editUrlInput);
+    setUrlOverrides((prev) => {
+      const next = { ...prev };
+      if (normalized) {
+        next[editingGroup.id] = normalized;
+      } else {
+        delete next[editingGroup.id];
+      }
+      return next;
+    });
+    setEditingGroup(null);
+    setEditUrlInput("");
   };
 
   return (
@@ -175,38 +306,46 @@ export function CommunityAssistantTab() {
           </p>
         ) : (
           <div className="space-y-2">
-            {favoriteCommunities.map((fav) => (
-              <div
-                key={fav.id}
-                className="flex items-center gap-2 rounded-2xl border border-[#EED9B8] bg-white px-3 py-2 shadow-2xs"
-              >
-                <button
-                  type="button"
-                  onClick={() => toggleFavoriteCommunity(fav)}
-                  aria-label="取消收藏社團"
-                  className="shrink-0 text-[#E6A23C]"
+            {favoriteCommunities.map((fav) => {
+              const effUrl = getEffectiveUrl(fav);
+              const isDirect =
+                fav.platform !== "Facebook" || isDirectFbGroupUrl(effUrl);
+              return (
+                <div
+                  key={fav.id}
+                  className="flex items-center gap-2 rounded-2xl border border-[#EED9B8] bg-white px-3 py-2 shadow-2xs"
                 >
-                  <Star className="h-4 w-4 fill-[#E6A23C]" />
-                </button>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-bold text-[#4A2E1A]">
-                    {fav.name}
-                  </p>
-                  <span className="text-[10px] text-[#8A705B]">
-                    {fav.platform}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => toggleFavoriteCommunity(fav)}
+                    aria-label="取消收藏社團"
+                    className="shrink-0 text-[#E6A23C]"
+                  >
+                    <Star className="h-4 w-4 fill-[#E6A23C]" />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-[#4A2E1A]">
+                      {fav.name}
+                    </p>
+                    <span className="text-[10px] text-[#8A705B]">
+                      {fav.platform}
+                      {fav.platform === "Facebook" && !isDirect
+                        ? "・搜尋社團"
+                        : ""}
+                    </span>
+                  </div>
+                  <a
+                    href={effUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#9A633A] px-2.5 py-1 text-[10px] font-bold text-white"
+                  >
+                    <span>{isDirect ? "開啟" : "找社團"}</span>
+                    <ExternalLink className="h-2.5 w-2.5" />
+                  </a>
                 </div>
-                <a
-                  href={fav.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#9A633A] px-2.5 py-1 text-[10px] font-bold text-white"
-                >
-                  <span>開啟</span>
-                  <ExternalLink className="h-2.5 w-2.5" />
-                </a>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -259,17 +398,24 @@ export function CommunityAssistantTab() {
         {/* One-click external search shortcuts */}
         <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#F4EAE0] pt-2.5 text-[10px]">
           <span className="font-semibold text-[#8A705B]">
-            用「{activeQuery}」搜最新貼文：
+            用「{activeQuery}」找社團：
           </span>
           <a
-            href={`https://www.facebook.com/search/groups/?q=${encodeURIComponent(
-              activeQuery
-            )}`}
+            href={buildFbGroupSearchUrl(`台灣 ${activeQuery}`)}
             target="_blank"
             rel="noopener noreferrer"
             className="rounded-full bg-[#E7F0FC] px-2.5 py-0.5 font-bold text-[#285A9C]"
           >
-            FB 社團
+            找尋 FB 社團
+          </a>
+          <a
+            href={buildFbInAppSearchUrl(activeQuery)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-full border border-[#C6DAF5] bg-white px-2.5 py-0.5 font-bold text-[#285A9C]"
+            title="已登入 Facebook 時可使用站內搜尋"
+          >
+            FB 內搜
           </a>
           <a
             href={`https://www.dcard.tw/f/pet?query=${encodeURIComponent(
@@ -311,6 +457,12 @@ export function CommunityAssistantTab() {
           </button>
         </div>
 
+        <p className="rounded-2xl border border-[#DCE8FA] bg-[#F4F8FE] px-3 py-2 text-[11px] leading-relaxed text-[#355A8A]">
+          提示：Facebook 社團多為私密且限制未登入搜尋，預設會透過 Google
+          直接列出真實的 <strong>facebook.com/groups/</strong> 社團；你也能點每張卡片的「
+          <strong>編輯網址</strong>」貼上常逛的指定社團連結。
+        </p>
+
         {filteredGroups.length === 0 ? (
           <div className="rounded-2xl border border-[#EFE3D4] bg-white p-5 text-center text-xs text-[#8A705B]">
             找不到符合「{searchText}」的預設社團，可直接點上方 FB / Dcard / Threads 按鈕搜尋最新討論。
@@ -318,6 +470,11 @@ export function CommunityAssistantTab() {
         ) : (
           filteredGroups.map((group) => {
             const isFav = isFavoriteCommunity(group.id);
+            const effUrl = getEffectiveUrl(group);
+            const hasBoundFbUrl =
+              group.platform === "Facebook" && isDirectFbGroupUrl(effUrl);
+            const hasOverride = Boolean(urlOverrides[group.id]);
+
             return (
               <article
                 key={group.id}
@@ -336,6 +493,11 @@ export function CommunityAssistantTab() {
                       <span className="rounded-full bg-[#FBF2E6] px-2 py-0.5 text-[10px] font-semibold text-[#8B5732]">
                         {group.badge}
                       </span>
+                      {hasOverride && (
+                        <span className="rounded-full bg-[#E6F3EE] px-2 py-0.5 text-[10px] font-semibold text-[#2F735B]">
+                          已綁定網址
+                        </span>
+                      )}
                     </div>
                     <h3 className="mt-1.5 text-sm font-bold text-[#4A2E1A]">
                       {group.name}
@@ -344,7 +506,9 @@ export function CommunityAssistantTab() {
 
                   <button
                     type="button"
-                    onClick={() => toggleFavoriteCommunity(group)}
+                    onClick={() =>
+                      toggleFavoriteCommunity({ ...group, url: effUrl })
+                    }
                     aria-label={isFav ? "取消收藏社團" : "收藏社團"}
                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition ${
                       isFav
@@ -375,21 +539,112 @@ export function CommunityAssistantTab() {
                       </button>
                     ))}
                   </div>
-                  <a
-                    href={group.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#9A633A] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#7F4E29]"
-                  >
-                    <span>前往社團</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditUrlModal(group)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#E5D4C1] bg-[#FFFBF6] px-2.5 py-1 text-[10px] font-semibold text-[#6E4423] hover:bg-[#FAF3EA]"
+                    >
+                      <PencilLine className="h-3 w-3" />
+                      <span>編輯網址</span>
+                    </button>
+                    {group.platform === "Facebook" && !hasBoundFbUrl && (
+                      <a
+                        href={buildFbInAppSearchUrl(group.tags[0] || group.name)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#C6DAF5] bg-[#F4F8FE] px-2.5 py-1 text-[10px] font-bold text-[#285A9C]"
+                      >
+                        <span>FB 內搜</span>
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    )}
+                    <a
+                      href={effUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#9A633A] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#7F4E29]"
+                    >
+                      <span>
+                        {group.platform === "Facebook" && !hasBoundFbUrl
+                          ? "找尋 FB 社團"
+                          : "前往社團"}
+                      </span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
                 </div>
               </article>
             );
           })
         )}
       </section>
+
+      {/* Edit / Bind Real Group URL Modal */}
+      {editingGroup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]">
+          <form
+            onSubmit={handleSaveEditUrl}
+            className="w-full max-w-[380px] rounded-3xl border border-[#EFE3D4] bg-[#FFFBF6] p-5 shadow-xl"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="flex items-center gap-1.5 text-base font-bold text-[#4A2E1A]">
+                <Link2 className="h-4 w-4 text-[#9A633A]" />
+                <span>綁定真實社團網址</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingGroup(null)}
+                className="rounded-full p-1 text-[#8A705B]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mb-2.5 text-xs text-[#6B4E37]">
+              為「<strong>{editingGroup.name}</strong>」貼上真實社團連結（例如：
+              https://www.facebook.com/groups/你的社團/），儲存後點擊「前往社團」即可直接開啟。
+            </p>
+            <input
+              value={editUrlInput}
+              onChange={(e) => setEditUrlInput(e.target.value)}
+              placeholder="https://www.facebook.com/groups/..."
+              className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-xs outline-none focus:border-[#9A633A]"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              {urlOverrides[editingGroup.id] && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUrlOverrides((prev) => {
+                      const next = { ...prev };
+                      delete next[editingGroup.id];
+                      return next;
+                    });
+                    setEditingGroup(null);
+                  }}
+                  className="mr-auto rounded-xl px-3 py-2 text-xs font-semibold text-[#A53A2E]"
+                >
+                  恢復預設
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setEditingGroup(null)}
+                className="rounded-xl px-4 py-2 text-xs font-semibold text-[#7D634F]"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-[#9A633A] px-5 py-2 text-xs font-bold text-white"
+              >
+                儲存網址
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Add Custom Community Modal */}
       {showAddModal && (
@@ -442,12 +697,12 @@ export function CommunityAssistantTab() {
               </div>
               <div>
                 <label className="mb-1 block font-semibold text-[#7A5D47]">
-                  社團網址（選填）
+                  社團網址（選填，自動補上 https://）
                 </label>
                 <input
                   value={newUrl}
                   onChange={(e) => setNewUrl(e.target.value)}
-                  placeholder="https://..."
+                  placeholder="https://www.facebook.com/groups/..."
                   className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 outline-none"
                 />
               </div>
