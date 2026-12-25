@@ -24,7 +24,7 @@ const ANIMAL_OPTIONS: Array<{ key: ChibiAnimalType; label: string }> = [
 const ACCESSORY_OPTIONS: Array<{ key: ChibiAccessory; label: string }> = [
   { key: "none", label: "無" },
   { key: "ribbon", label: "蝴蝶結" },
-  { key: "scarf", label: "小領巾" },
+  { key: "scarf", label: "寵物頭套" },
   { key: "crown", label: "小皇冠" },
   { key: "glasses", label: "圓眼鏡" },
 ];

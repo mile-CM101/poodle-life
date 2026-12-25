@@ -282,7 +282,7 @@ export function EndOfLifePlanTab() {
           <div className="min-w-0 flex-1">
             <h2 className="flex items-center gap-1.5 text-sm font-bold text-[#5C3A21]">
               <HeartHandshake className="h-4.5 w-4.5 text-[#9A633A]" />
-              <span>{activePet.name} 的臨終計畫</span>
+              <span>{activePet.name} 的愛的延續</span>
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-[#7A5D47]">
               提前溫柔規劃安寧與告別安排，是為了在最需要陪伴的時刻，能把力氣都留給 {activePet.name}。

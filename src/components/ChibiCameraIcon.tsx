@@ -135,10 +135,39 @@ export function ChibiCameraIcon({
       )}
 
       {c.accessory === "scarf" && (
-        <path
-          d="M27 46 Q40 50 53 46 L52 50 Q40 54 28 50 Z"
-          fill="#497B80"
-        />
+        <g>
+          {/* Cute cozy flower/hood pet headpiece wrapping around the head */}
+          <path
+            d="M21 39 C17 31 19 20 28 16 C34 13 46 13 52 16 C61 20 63 31 59 39"
+            fill="none"
+            stroke="#F4B6C2"
+            strokeWidth="6.5"
+            strokeLinecap="round"
+          />
+          {/* Soft white fluffy trim */}
+          <path
+            d="M22.5 39 C19 31.5 21 21.5 29 18 C34.5 15.5 45.5 15.5 51 18 C59 21.5 61 31.5 57.5 39"
+            fill="none"
+            stroke="#FFF5F7"
+            strokeWidth="2"
+            strokeDasharray="3 3"
+            strokeLinecap="round"
+          />
+          {/* Cute little ears on top of the hood */}
+          <circle cx="26" cy="14" r="4.5" fill="#F4B6C2" />
+          <circle cx="26" cy="14" r="2.2" fill="#FFE2E8" />
+          <circle cx="54" cy="14" r="4.5" fill="#F4B6C2" />
+          <circle cx="54" cy="14" r="2.2" fill="#FFE2E8" />
+          {/* Tiny chin strap & knot */}
+          <path
+            d="M22 40 Q40 50 58 40"
+            fill="none"
+            stroke="#E38A9E"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          <circle cx="40" cy="45" r="2.2" fill="#FFE2E8" stroke="#E38A9E" strokeWidth="1" />
+        </g>
       )}
 
       {/* Miniature Camera Body */}

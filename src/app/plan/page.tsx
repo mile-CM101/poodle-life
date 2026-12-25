@@ -386,7 +386,7 @@ function PlanContent() {
   return (
     <div className="px-4 pt-3 pb-6">
 
-      {/* Top 4 Segmented Tabs: 提醒與日曆 | 飲食 | 一生陪牠 | 臨終計畫 */}
+      {/* Top 4 Segmented Tabs: 提醒與日曆 | 飲食 | 一生陪牠 | 愛的延續 */}
       <div className="no-print mb-4 flex items-center gap-1 overflow-x-auto rounded-2xl border border-[#EFE3D4] bg-[#FBF2E6] p-1">
         <button
           type="button"
@@ -434,7 +434,7 @@ function PlanContent() {
           }`}
         >
           <Feather className="h-3.5 w-3.5" />
-          <span>臨終計畫</span>
+          <span>愛的延續</span>
         </button>
       </div>
 

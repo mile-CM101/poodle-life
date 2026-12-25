@@ -92,7 +92,7 @@ export async function POST(request: Request) {
       model: CHIBI_MODEL,
       store: false,
       system_instruction:
-        "你是可愛 Q 版寵物圖示設計師。請觀察上傳的寵物照片（若照片不清楚或非動物，請參考品種欄位），抽取最適合做成 Q 版拿相機小圖示的造型與柔和配色。所有顏色請回傳 6 碼 HEX（如 #DC9F70），確保五官清晰可愛、對比度良好。若寵物戴有蝴蝶結/項圈/領巾請對應 accessory。",
+        "你是可愛 Q 版寵物圖示設計師。請觀察上傳的寵物照片（若照片不清楚或非動物，請參考品種欄位），抽取最適合做成 Q 版拿相機小圖示的造型與柔和配色。所有顏色請回傳 6 碼 HEX（如 #DC9F70），確保五官清晰可愛、對比度良好。若寵物戴有蝴蝶結/項圈/寵物頭套請對應 accessory。",
       input: [
         {
           type: "text",

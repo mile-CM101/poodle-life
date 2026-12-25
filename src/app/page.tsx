@@ -26,6 +26,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { HeaderReminderButton } from "@/components/HeaderReminderButton";
+import { HomeDailyWidgets } from "@/components/HomeDailyWidgets";
 import { PoodleAvatar } from "@/components/PoodleAvatar";
 import { useAppState } from "@/context/AppContext";
 import { getLifeStageInfo } from "@/lib/careCalc";
@@ -547,67 +548,14 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* 2x2 Main Feature Grid */}
-      <section className="grid grid-cols-2 gap-3">
-        <Link
-          href="/records"
-          className="group flex flex-col items-center justify-center rounded-3xl border border-[#F2D9CE] bg-[#FBEBE4] p-4 text-center shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm"
-        >
-          <span className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 text-[#A85F42] shadow-2xs">
-            <ClipboardList className="h-6 w-6" />
-          </span>
-          <span className="text-[15px] font-bold text-[#4A2E1A]">健康紀錄</span>
-          <span className="mt-0.5 text-[11px] text-[#7F6452]">
-            病歷・檢驗・追蹤
-          </span>
-        </Link>
+      {/* Daily Care Check-in, AI Reminder, Today's Outfit Photo & Daily Health Stats */}
+      <HomeDailyWidgets />
 
-        <Link
-          href="/assistant?mode=symptom"
-          className="group flex flex-col items-center justify-center rounded-3xl border border-[#CEE1E2] bg-[#E8F2F3] p-4 text-center shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm"
-        >
-          <span className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 text-[#497B80] shadow-2xs">
-            <Bot className="h-6 w-6" />
-          </span>
-          <span className="text-[15px] font-bold text-[#355256]">
-            一察護牠
-          </span>
-          <span className="mt-0.5 text-[11px] text-[#5F7B7F]">
-            症狀評估・就醫建議
-          </span>
-        </Link>
-
-        <Link
-          href="/plan?tab=diet"
-          className="group flex flex-col items-center justify-center rounded-3xl border border-[#EDE0CA] bg-[#F7EFE0] p-4 text-center shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm"
-        >
-          <span className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 text-[#8D6538] shadow-2xs">
-            <Utensils className="h-6 w-6" />
-          </span>
-          <span className="text-[15px] font-bold text-[#4A2E1A]">飲食照護</span>
-          <span className="mt-0.5 text-[11px] text-[#7D664E]">
-            餐食・熱量・體重管理
-          </span>
-        </Link>
-
-        <Link
-          href="/plan?tab=quality"
-          className="group flex flex-col items-center justify-center rounded-3xl border border-[#EED7BC] bg-[#F7E9D7] p-4 text-center shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm"
-        >
-          <span className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 text-[#9B5D33] shadow-2xs">
-            <HeartHandshake className="h-6 w-6" />
-          </span>
-          <span className="text-[15px] font-bold text-[#4A2E1A]">
-            一生陪牠
-          </span>
-          <span className="mt-0.5 text-[11px] text-[#7F644C]">
-            高齡照護・預立與安寧
-          </span>
-        </Link>
-
+      {/* Nearby Vet Hospital Banner */}
+      <section>
         <Link
           href="/vets"
-          className="group col-span-2 flex items-center gap-3.5 rounded-3xl border border-[#CDE0D3] bg-[#EAF4EE] px-4 py-3.5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm"
+          className="group flex items-center gap-3.5 rounded-3xl border border-[#CDE0D3] bg-[#EAF4EE] px-4 py-3.5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm"
         >
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/85 text-[#3B7356] shadow-2xs">
             <Hospital className="h-6 w-6" />

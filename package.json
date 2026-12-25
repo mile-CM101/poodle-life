@@ -1,6 +1,6 @@
 {
   "name": "poodle-life",
-  "version": "0.3.12251844",
+  "version": "0.3.12260028",
   "private": true,
   "scripts": {
     "dev": "next dev",

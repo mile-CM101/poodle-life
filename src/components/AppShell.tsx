@@ -134,21 +134,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="no-print sticky top-0 z-30 flex shrink-0 items-center justify-between border-b border-[#EFE3D4]/80 bg-[#FFFBF6]/95 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),10px)] backdrop-blur-md">
           <HeaderReminderButton />
 
-          <div className="min-w-0 flex-1 px-2 text-center">
+          <div className="flex h-10 min-w-0 flex-1 flex-col items-center justify-center px-2 text-center">
             {headerInfo.isBrand ? (
               <>
-                <div className="font-serif text-[21px] font-bold leading-tight tracking-tight text-[#5C3A21]">
+                <div className="font-serif text-[18px] font-bold leading-tight tracking-tight text-[#5C3A21]">
                   {headerInfo.title}
                 </div>
                 {headerInfo.subtitle && (
-                  <p className="flex items-center justify-center gap-1 text-[10px] font-medium text-[#8A705B]">
+                  <p className="flex items-center justify-center gap-1 text-[9.5px] font-medium leading-tight text-[#8A705B]">
                     <span>{headerInfo.subtitle}</span>
-                    <PawPrint className="h-3 w-3 text-[#B67E52]" />
+                    <PawPrint className="h-2.5 w-2.5 text-[#B67E52]" />
                   </p>
                 )}
               </>
             ) : (
-              <h1 className="truncate text-[17px] font-bold text-[#4A2E1A]">
+              <h1 className="truncate text-[17px] font-bold leading-tight text-[#4A2E1A]">
                 {headerInfo.title}
               </h1>
             )}
