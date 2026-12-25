@@ -25,6 +25,7 @@ import {
   Users,
   Utensils,
 } from "lucide-react";
+import { HeaderReminderButton } from "@/components/HeaderReminderButton";
 import { PoodleAvatar } from "@/components/PoodleAvatar";
 import { useAppState } from "@/context/AppContext";
 import { getLifeStageInfo } from "@/lib/careCalc";
@@ -32,8 +33,14 @@ import { cropImageToAvatarDataUrl } from "@/lib/imageUtils";
 import { PoodleBreed, ReminderScope } from "@/types/poodle";
 
 export default function HomePage() {
-  const { state, activePet, addReminder, toggleReminder, upsertPet } =
-    useAppState();
+  const {
+    state,
+    activePet,
+    geminiApiKey,
+    addReminder,
+    toggleReminder,
+    upsertPet,
+  } = useAppState();
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [diaryScope, setDiaryScope] = useState<ReminderScope>("me");
@@ -70,6 +77,37 @@ export default function HomePage() {
       setAvatarError(null);
       const dataUrl = await cropImageToAvatarDataUrl(file);
       upsertPet({ ...activePet, avatarDataUrl: dataUrl });
+      // Fire non-blocking request to generate a matching Q-version "拍一下" camera icon
+      const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+      if (match) {
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+        };
+        if (geminiApiKey) headers["x-gemini-api-key"] = geminiApiKey;
+        fetch("/api/ai/chibi-camera-icon", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            mimeType: match[1],
+            imageBase64: match[2],
+            petName: activePet.name,
+            breed: activePet.breed,
+          }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((payload) => {
+            if (payload?.config) {
+              upsertPet({
+                ...activePet,
+                avatarDataUrl: dataUrl,
+                cameraIconConfig: payload.config,
+              });
+            }
+          })
+          .catch(() => {
+            // Non-fatal: keep default/previous chibi icon
+          });
+      }
     } catch (err) {
       setAvatarError(err instanceof Error ? err.message : "上傳圖片失敗");
     }
@@ -201,34 +239,7 @@ export default function HomePage() {
   ).length;
 
   return (
-    <div className="px-4 pt-5 pb-6">
-      {/* Top Brand Header */}
-      <header className="relative mb-4 flex items-center justify-between">
-        <div className="w-9" />
-        <div className="text-center">
-          <div className="flex items-center justify-center gap-1.5">
-            <span className="font-serif text-[23px] font-bold tracking-tight text-[#5C3A21]">
-              Poodle Life
-            </span>
-          </div>
-          <p className="flex items-center justify-center gap-1 text-[11px] font-medium text-[#8A705B]">
-            <span>貴賓犬 AI 照護助手</span>
-            <PawPrint className="h-3 w-3 text-[#B67E52]" />
-          </p>
-        </div>
-        <Link
-          href="/plan?tab=reminders"
-          aria-label="查看提醒"
-          className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#EFE3D4] bg-white text-[#7A5132] shadow-xs transition hover:bg-[#FAF3EA]"
-        >
-          <Bell className="h-4.5 w-4.5" />
-          {pendingCount > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C9644A] px-1 text-[10px] font-bold text-white">
-              {pendingCount}
-            </span>
-          )}
-        </Link>
-      </header>
+    <div className="px-4 pt-3 pb-6">
 
       {/* Pet Hero Card */}
       <section className="relative mb-4 overflow-hidden rounded-3xl border border-[#EFE3D4] bg-gradient-to-br from-[#FFFDF9] to-[#FAF0E3] p-4 shadow-xs">
@@ -307,30 +318,55 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* ① 一問懂牠 CTA Banner */}
-      <Link
-        href="/assistant?mode=recommend"
-        className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[#CDE0D3] bg-gradient-to-r from-[#EAF4EE] to-[#F7FBF8] px-4 py-3 shadow-2xs transition hover:-translate-y-0.5"
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-[#497B60] shadow-2xs">
-            <Sparkles className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-[#2E5341]">
-              一問懂牠｜13 題健康適配檢測
-            </p>
-            <p className="truncate text-[11px] text-[#4C705C]">
-              {quizDone
-                ? `已完成檢測・查看 ${activePet.name} 專屬推薦`
-                : "1 分鐘測驗・自動推薦營養、保健品與玩具"}
-            </p>
-          </div>
+      {/* 三大核心服務：一問懂牠 / 一察護牠 / 一生陪牠 */}
+      <section aria-label="三大核心服務" className="mb-4">
+        <div className="grid grid-cols-3 gap-2">
+          <Link
+            href="/assistant?mode=recommend"
+            className="flex flex-col items-center rounded-2xl border border-[#CDE0D3] bg-gradient-to-b from-[#EAF4EE] to-[#F7FBF8] px-2 py-3 text-center shadow-2xs transition hover:-translate-y-0.5 active:scale-[0.98]"
+          >
+            <span className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-2xl bg-white text-[#497B60] shadow-2xs">
+              <Sparkles className="h-4.5 w-4.5" />
+            </span>
+            <span className="text-[13px] font-extrabold leading-tight text-[#2E5341]">
+              一問懂牠
+            </span>
+            <span className="mt-0.5 text-[10px] leading-tight text-[#4C705C]">
+              {quizDone ? "查看專屬推薦" : "13題適配測驗"}
+            </span>
+          </Link>
+
+          <Link
+            href="/assistant?mode=symptom"
+            className="flex flex-col items-center rounded-2xl border border-[#CEE1E2] bg-gradient-to-b from-[#E8F2F3] to-[#F5FAFA] px-2 py-3 text-center shadow-2xs transition hover:-translate-y-0.5 active:scale-[0.98]"
+          >
+            <span className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-2xl bg-white text-[#497B80] shadow-2xs">
+              <Stethoscope className="h-4.5 w-4.5" />
+            </span>
+            <span className="text-[13px] font-extrabold leading-tight text-[#2D4D50]">
+              一察護牠
+            </span>
+            <span className="mt-0.5 text-[10px] leading-tight text-[#4E6D70]">
+              症狀・病歷・急診
+            </span>
+          </Link>
+
+          <Link
+            href="/plan?tab=quality"
+            className="flex flex-col items-center rounded-2xl border border-[#EED9C4] bg-gradient-to-b from-[#FBF1E5] to-[#FFFDF9] px-2 py-3 text-center shadow-2xs transition hover:-translate-y-0.5 active:scale-[0.98]"
+          >
+            <span className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-2xl bg-white text-[#9A633A] shadow-2xs">
+              <HeartHandshake className="h-4.5 w-4.5" />
+            </span>
+            <span className="text-[13px] font-extrabold leading-tight text-[#5C3A21]">
+              一生陪牠
+            </span>
+            <span className="mt-0.5 text-[10px] leading-tight text-[#7A5D47]">
+              趨勢・預立・安寧
+            </span>
+          </Link>
         </div>
-        <span className="shrink-0 rounded-full bg-[#497B60] px-2.5 py-1 text-[10px] font-bold text-white">
-          {quizDone ? "查看推薦" : "開始測驗"}
-        </span>
-      </Link>
+      </section>
 
       {/* Today's Reminders */}
       <section className="mb-4 rounded-3xl border border-[#EFE3D4] bg-white p-4 shadow-xs">
@@ -527,14 +563,14 @@ export default function HomePage() {
         </Link>
 
         <Link
-          href="/assistant"
+          href="/assistant?mode=symptom"
           className="group flex flex-col items-center justify-center rounded-3xl border border-[#CEE1E2] bg-[#E8F2F3] p-4 text-center shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm"
         >
           <span className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 text-[#497B80] shadow-2xs">
             <Bot className="h-6 w-6" />
           </span>
           <span className="text-[15px] font-bold text-[#355256]">
-            AI 症狀助手
+            一察護牠
           </span>
           <span className="mt-0.5 text-[11px] text-[#5F7B7F]">
             症狀評估・就醫建議
@@ -562,10 +598,10 @@ export default function HomePage() {
             <HeartHandshake className="h-6 w-6" />
           </span>
           <span className="text-[15px] font-bold text-[#4A2E1A]">
-            高齡照護 / 預立照護
+            一生陪牠
           </span>
           <span className="mt-0.5 text-[11px] text-[#7F644C]">
-            老年照護・安寧與善終
+            高齡照護・預立與安寧
           </span>
         </Link>
 

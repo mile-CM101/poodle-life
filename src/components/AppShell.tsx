@@ -1,16 +1,21 @@
 "use client";
 
-import React from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Bot,
   CalendarHeart,
+  ChevronLeft,
   ClipboardList,
   Home,
+  PawPrint,
   UserRound,
 } from "lucide-react";
+import { ChibiCameraIcon } from "@/components/ChibiCameraIcon";
+import { HeaderReminderButton } from "@/components/HeaderReminderButton";
 import { IntroSplashOverlay } from "@/components/IntroSplashOverlay";
+import { useAppState } from "@/context/AppContext";
 
 const LEFT_NAV_ITEMS = [
   { href: "/", label: "首頁", icon: Home },
@@ -20,11 +25,66 @@ const LEFT_NAV_ITEMS = [
 const RIGHT_NAV_ITEMS = [
   { href: "/assistant", label: "助手", icon: Bot },
   { href: "/plan", label: "計畫", icon: CalendarHeart },
-  { href: "/profile", label: "我的", icon: UserRound },
 ];
+
+function getTopBarTitle(pathname: string): {
+  title: string;
+  subtitle?: string;
+  isBrand?: boolean;
+} {
+  if (pathname === "/") {
+    return { title: "Poodle Life", subtitle: "貴賓犬 AI 照護助手", isBrand: true };
+  }
+  if (pathname.startsWith("/records")) return { title: "健康與紀錄" };
+  if (pathname.startsWith("/assistant")) return { title: "AI 助手" };
+  if (pathname.startsWith("/plan")) return { title: "照護計畫" };
+  if (pathname.startsWith("/vets")) return { title: "就近獸醫院" };
+  if (pathname.startsWith("/camera")) return { title: "毛小孩 AI 相機" };
+  if (pathname.startsWith("/profile")) return { title: "我的設定" };
+  return { title: "Poodle Life", isBrand: true };
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { activePet } = useAppState();
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [swipeOffset, setSwipeOffset] = useState(0);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (pathname === "/" || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    if (touch.clientX <= 36) {
+      touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    } else {
+      touchStartRef.current = null;
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!touchStartRef.current || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    const dx = touch.clientX - touchStartRef.current.x;
+    const dy = Math.abs(touch.clientY - touchStartRef.current.y);
+    if (dx > 0 && dx > dy * 1.4) {
+      setSwipeOffset(Math.min(96, dx));
+    } else if (dy > 24 && dx < 16) {
+      touchStartRef.current = null;
+      setSwipeOffset(0);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (touchStartRef.current && swipeOffset >= 70) {
+      if (typeof window !== "undefined" && window.history.length > 1) {
+        router.back();
+      } else {
+        router.push("/");
+      }
+    }
+    touchStartRef.current = null;
+    setSwipeOffset(0);
+  };
 
   const renderNavLink = (item: {
     href: string;
@@ -39,15 +99,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <li key={item.href}>
         <Link
           href={item.href}
-          className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-medium transition-all ${
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-medium transition-all ${
             isActive
               ? "bg-[#F6E8D7] font-semibold text-[#8E5329]"
               : "text-[#8A705B] hover:bg-[#FAF3EA] hover:text-[#5C3A21]"
           }`}
         >
           <Icon
-            className={`h-4.5 w-4.5 ${
-              isActive ? "stroke-[2.3]" : "stroke-[1.8]"
+            className={`h-5 w-5 ${
+              isActive ? "stroke-[2.2]" : "stroke-[1.8]"
             }`}
           />
           <span className="truncate">{item.label}</span>
@@ -57,23 +117,84 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const isCameraActive = pathname.startsWith("/camera");
+  const isProfileActive = pathname.startsWith("/profile");
+  const headerInfo = getTopBarTitle(pathname);
 
   return (
     <div className="min-h-screen bg-[#F3E9DC] md:flex md:items-center md:justify-center md:px-4 md:py-4">
-      {/* Adaptive phone frame that fits 1280x800 laptop viewports without clipping bottom nav */}
-      <div className="print-only-full relative flex min-h-screen w-full flex-col bg-[#FFFBF6] text-[#3E2817] md:h-[min(860px,calc(100vh-32px))] md:min-h-0 md:max-w-[430px] md:overflow-hidden md:rounded-[34px] md:border md:border-[#E8D8C5] md:shadow-[0_24px_60px_rgba(92,58,33,0.14)]">
+      {/* Adaptive phone frame that fits 1280x800 laptop viewports without clipping */}
+      <div
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
+        className="print-only-full relative flex min-h-screen w-full flex-col bg-[#FFFBF6] text-[#3E2817] md:h-[min(860px,calc(100vh-32px))] md:min-h-0 md:max-w-[430px] md:overflow-hidden md:rounded-[34px] md:border md:border-[#E8D8C5] md:shadow-[0_24px_60px_rgba(92,58,33,0.14)]"
+      >
+        {/* Global Sticky Top App Bar (stays pinned on scroll like Gemini / native apps) */}
+        <header className="no-print sticky top-0 z-30 flex shrink-0 items-center justify-between border-b border-[#EFE3D4]/80 bg-[#FFFBF6]/95 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),10px)] backdrop-blur-md">
+          <HeaderReminderButton />
+
+          <div className="min-w-0 flex-1 px-2 text-center">
+            {headerInfo.isBrand ? (
+              <>
+                <div className="font-serif text-[21px] font-bold leading-tight tracking-tight text-[#5C3A21]">
+                  {headerInfo.title}
+                </div>
+                {headerInfo.subtitle && (
+                  <p className="flex items-center justify-center gap-1 text-[10px] font-medium text-[#8A705B]">
+                    <span>{headerInfo.subtitle}</span>
+                    <PawPrint className="h-3 w-3 text-[#B67E52]" />
+                  </p>
+                )}
+              </>
+            ) : (
+              <h1 className="truncate text-[17px] font-bold text-[#4A2E1A]">
+                {headerInfo.title}
+              </h1>
+            )}
+          </div>
+
+          {/* Top-right "我的" icon-only button */}
+          <Link
+            href="/profile"
+            aria-label="我的設定"
+            title="我的設定"
+            className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border shadow-xs transition active:scale-95 ${
+              isProfileActive
+                ? "border-[#9A633A] bg-[#9A633A] text-white"
+                : "border-[#EFE3D4] bg-white text-[#7A5132] hover:bg-[#FAF3EA]"
+            }`}
+          >
+            <UserRound className="h-4.5 w-4.5" />
+          </Link>
+        </header>
+
+        {/* Left-edge swipe-back visual indicator */}
+        {swipeOffset > 8 && (
+          <div
+            className="no-print pointer-events-none fixed left-2 top-1/2 z-50 flex -translate-y-1/2 items-center gap-1 rounded-full border border-[#E5D3BE] bg-[#FFFDF9]/95 px-2.5 py-1.5 text-xs font-bold text-[#6E4423] shadow-md md:absolute"
+            style={{
+              transform: `translate(${Math.min(28, swipeOffset * 0.35)}px, -50%)`,
+              opacity: Math.min(1, swipeOffset / 60),
+            }}
+          >
+            <ChevronLeft className="h-4 w-4" />
+            <span>{swipeOffset >= 70 ? "放開返回" : "返回"}</span>
+          </div>
+        )}
+
         {/* Scrollable main content */}
         <main className="flex-1 overflow-y-auto pb-24">{children}</main>
 
-        {/* Bottom Tab Bar with elevated center Poodle AI Camera action */}
+        {/* Symmetric 5-Tab Bottom Bar with true-center elevated camera button */}
         <nav
           aria-label="主導覽列"
-          className="no-print fixed bottom-0 left-0 right-0 z-40 border-t border-[#EFE3D4] bg-[#FFFDF9]/95 px-1.5 pb-[max(env(safe-area-inset-bottom),8px)] pt-1.5 backdrop-blur-md md:absolute"
+          className="no-print fixed bottom-0 left-0 right-0 z-40 border-t border-[#EFE3D4] bg-[#FFFDF9]/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-1.5 backdrop-blur-md md:absolute"
         >
-          <ul className="mx-auto grid max-w-[430px] grid-cols-6 items-end gap-0.5">
+          <ul className="mx-auto grid max-w-[430px] grid-cols-5 items-end gap-1">
             {LEFT_NAV_ITEMS.map(renderNavLink)}
 
-            {/* Center elevated camera button */}
+            {/* True center elevated camera button */}
             <li className="flex flex-col items-center justify-end">
               <Link
                 href="/camera"
@@ -88,66 +209,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     isCameraActive ? "ring-2 ring-[#9A633A]" : ""
                   }`}
                 >
-                  <svg
-                    viewBox="0 0 80 80"
+                  <ChibiCameraIcon
+                    config={activePet.cameraIconConfig}
                     className="h-9.5 w-9.5"
-                    aria-hidden="true"
-                  >
-                    <ellipse cx="20" cy="36" rx="8" ry="13" fill="#A96F43" />
-                    <ellipse cx="60" cy="36" rx="8" ry="13" fill="#A96F43" />
-                    <circle cx="40" cy="22" r="13" fill="#C98A5B" />
-                    <circle cx="29" cy="24" r="9" fill="#C98A5B" />
-                    <circle cx="51" cy="24" r="9" fill="#C98A5B" />
-                    <ellipse cx="40" cy="36" rx="16" ry="14" fill="#DC9F70" />
-                    <ellipse cx="40" cy="41" rx="9" ry="6.5" fill="#F8E2CC" />
-                    <circle cx="33" cy="33" r="2.4" fill="#3B2516" />
-                    <circle cx="47" cy="33" r="2.4" fill="#3B2516" />
-                    <circle cx="32.2" cy="32.1" r="0.8" fill="#FFFFFF" />
-                    <circle cx="46.2" cy="32.1" r="0.8" fill="#FFFFFF" />
-                    <ellipse cx="40" cy="39" rx="2.6" ry="2" fill="#4A2D1A" />
-                    <ellipse
-                      cx="28"
-                      cy="38"
-                      rx="3"
-                      ry="1.6"
-                      fill="#F29F8D"
-                      opacity="0.7"
-                    />
-                    <ellipse
-                      cx="52"
-                      cy="38"
-                      rx="3"
-                      ry="1.6"
-                      fill="#F29F8D"
-                      opacity="0.7"
-                    />
-                    <rect
-                      x="22"
-                      y="47"
-                      width="36"
-                      height="24"
-                      rx="6"
-                      fill="#5C3A21"
-                      stroke="#FFFBF6"
-                      strokeWidth="2"
-                    />
-                    <rect
-                      x="33"
-                      y="43"
-                      width="14"
-                      height="6"
-                      rx="2.5"
-                      fill="#7F4E29"
-                    />
-                    <circle cx="40" cy="59" r="7.5" fill="#E8F2F3" />
-                    <circle cx="40" cy="59" r="4.8" fill="#497B80" />
-                    <circle cx="38.2" cy="57.2" r="1.6" fill="#FFFFFF" />
-                    <circle cx="51" cy="53" r="2" fill="#FFE08A" />
-                    <ellipse cx="24" cy="58" rx="4.5" ry="3.5" fill="#DC9F70" />
-                    <ellipse cx="56" cy="58" rx="4.5" ry="3.5" fill="#DC9F70" />
-                  </svg>
+                  />
                 </span>
-                <span className="pb-1 text-[10px] font-bold">拍一下</span>
+                <span className="pb-1 text-[11px] font-bold">拍一下</span>
               </Link>
             </li>
 

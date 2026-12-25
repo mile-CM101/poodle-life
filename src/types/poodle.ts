@@ -39,6 +39,29 @@ export interface ExpenseItem {
   notes?: string;
 }
 
+export type ChibiAnimalType =
+  | "poodle"
+  | "dog_floppy"
+  | "dog_pointy"
+  | "cat";
+
+export type ChibiAccessory =
+  | "none"
+  | "ribbon"
+  | "scarf"
+  | "crown"
+  | "glasses";
+
+export interface ChibiCameraConfig {
+  animalType: ChibiAnimalType;
+  furColor: string;
+  earColor: string;
+  muzzleColor: string;
+  accessory: ChibiAccessory;
+  cameraColor: string;
+  label?: string;
+}
+
 export interface PetProfile {
   id: string;
   name: string;
@@ -48,6 +71,7 @@ export interface PetProfile {
   neutered: boolean;
   allergies: string;
   avatarDataUrl?: string;
+  cameraIconConfig?: ChibiCameraConfig;
 }
 
 export interface ReminderItem {

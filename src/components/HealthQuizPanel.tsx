@@ -131,15 +131,7 @@ export function HealthQuizPanel() {
   );
 
   const handleSelectOption = (option: string) => {
-    const nextAnswers = { ...answers, [currentQuestion.id]: option };
-    setAnswers(nextAnswers);
-    if (currentIndex < HEALTH_QUIZ_QUESTIONS.length - 1) {
-      window.setTimeout(() => {
-        setCurrentIndex((prev) =>
-          Math.min(HEALTH_QUIZ_QUESTIONS.length - 1, prev + 1)
-        );
-      }, 140);
-    }
+    setAnswers((prev) => ({ ...prev, [currentQuestion.id]: option }));
   };
 
   const handleSubmitQuiz = async () => {

@@ -23,6 +23,8 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { CameraIconCustomizer } from "@/components/CameraIconCustomizer";
+import { HeaderReminderButton } from "@/components/HeaderReminderButton";
 import { INTRO_REPLAY_EVENT } from "@/components/IntroSplashOverlay";
 import { PoodleAvatar } from "@/components/PoodleAvatar";
 import { UserFeedbackSection } from "@/components/UserFeedbackSection";
@@ -258,19 +260,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="px-4 pt-5 pb-6">
-      {/* Header */}
-      <header className="mb-4 flex items-center justify-between">
-        <Link
-          href="/"
-          aria-label="返回首頁"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EFE3D4] bg-white text-[#5C3A21] hover:bg-[#FAF3EA]"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="text-lg font-bold text-[#4A2E1A]">我的與設定</h1>
-        <div className="w-9" />
-      </header>
+    <div className="px-4 pt-3 pb-6">
 
       {/* Active Pet & Multi-pet Switcher */}
       <section className="mb-4 rounded-3xl border border-[#EFE3D4] bg-white p-4 shadow-xs">
@@ -352,6 +342,9 @@ export default function ProfilePage() {
           </div>
         )}
       </section>
+
+      {/* Customizable Q-version "拍一下" camera icon */}
+      <CameraIconCustomizer />
 
       {/* User Identity & App Improvement Feedback with Auto-Named Image Upload */}
       <UserFeedbackSection />

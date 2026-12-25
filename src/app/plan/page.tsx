@@ -28,6 +28,8 @@ import {
   X,
 } from "lucide-react";
 import { EndOfLifePlanTab } from "@/components/EndOfLifePlanTab";
+import { HeaderReminderButton } from "@/components/HeaderReminderButton";
+import { LifetimeJourneyTimeline } from "@/components/LifetimeJourneyTimeline";
 import { PoodleAvatar } from "@/components/PoodleAvatar";
 import { QualityTrendPanel } from "@/components/QualityTrendPanel";
 import { useAppState } from "@/context/AppContext";
@@ -40,7 +42,7 @@ import {
 } from "@/lib/careCalc";
 import { ReminderCategory, ReminderScope } from "@/types/poodle";
 
-type PlanTab = "diet" | "reminders" | "calendar" | "quality" | "endOfLife";
+type PlanTab = "diet" | "reminders" | "quality" | "endOfLife";
 
 interface UnifiedCalendarEntry extends CalendarSyncEvent {
   kind: "reminder" | "record";
@@ -59,19 +61,18 @@ function PlanContent() {
   const initialTab = searchParams.get("tab");
 
   const [tab, setTab] = useState<PlanTab>(
-    initialTab === "reminders" ||
-      initialTab === "calendar" ||
+    initialTab === "diet" ||
       initialTab === "quality" ||
       initialTab === "endOfLife"
       ? initialTab
-      : "diet"
+      : "reminders"
   );
 
   useEffect(() => {
-    if (
+    if (initialTab === "calendar" || initialTab === "reminders") {
+      setTab("reminders");
+    } else if (
       initialTab === "diet" ||
-      initialTab === "reminders" ||
-      initialTab === "calendar" ||
       initialTab === "quality" ||
       initialTab === "endOfLife"
     ) {
@@ -383,22 +384,22 @@ function PlanContent() {
   };
 
   return (
-    <div className="px-4 pt-5 pb-6">
-      {/* Header */}
-      <header className="mb-4 flex items-center justify-between">
-        <Link
-          href="/"
-          aria-label="返回首頁"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EFE3D4] bg-white text-[#5C3A21] hover:bg-[#FAF3EA]"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="text-lg font-bold text-[#4A2E1A]">照護計畫</h1>
-        <div className="w-9" />
-      </header>
+    <div className="px-4 pt-3 pb-6">
 
-      {/* Top 5 Segmented Tabs: 飲食 | 提醒 | 日曆 | 生活品質 | 臨終計畫 */}
+      {/* Top 4 Segmented Tabs: 提醒與日曆 | 飲食 | 一生陪牠 | 臨終計畫 */}
       <div className="no-print mb-4 flex items-center gap-1 overflow-x-auto rounded-2xl border border-[#EFE3D4] bg-[#FBF2E6] p-1">
+        <button
+          type="button"
+          onClick={() => setTab("reminders")}
+          className={`flex shrink-0 items-center justify-center gap-1 rounded-xl px-3 py-2 text-[11px] font-bold whitespace-nowrap transition ${
+            tab === "reminders"
+              ? "bg-[#9A633A] text-white shadow-xs"
+              : "text-[#7A5D47] hover:bg-white/70"
+          }`}
+        >
+          <CalendarIcon className="h-3.5 w-3.5" />
+          <span>提醒與日曆</span>
+        </button>
         <button
           type="button"
           onClick={() => setTab("diet")}
@@ -413,30 +414,6 @@ function PlanContent() {
         </button>
         <button
           type="button"
-          onClick={() => setTab("reminders")}
-          className={`flex shrink-0 items-center justify-center gap-1 rounded-xl px-3 py-2 text-[11px] font-bold whitespace-nowrap transition ${
-            tab === "reminders"
-              ? "bg-[#9A633A] text-white shadow-xs"
-              : "text-[#7A5D47] hover:bg-white/70"
-          }`}
-        >
-          <Bell className="h-3.5 w-3.5" />
-          <span>提醒</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("calendar")}
-          className={`flex shrink-0 items-center justify-center gap-1 rounded-xl px-3 py-2 text-[11px] font-bold whitespace-nowrap transition ${
-            tab === "calendar"
-              ? "bg-[#9A633A] text-white shadow-xs"
-              : "text-[#7A5D47] hover:bg-white/70"
-          }`}
-        >
-          <CalendarIcon className="h-3.5 w-3.5" />
-          <span>日曆</span>
-        </button>
-        <button
-          type="button"
           onClick={() => setTab("quality")}
           className={`flex shrink-0 items-center justify-center gap-1 rounded-xl px-3 py-2 text-[11px] font-bold whitespace-nowrap transition ${
             tab === "quality"
@@ -445,7 +422,7 @@ function PlanContent() {
           }`}
         >
           <Heart className="h-3.5 w-3.5" />
-          <span>生活品質</span>
+          <span>一生陪牠</span>
         </button>
         <button
           type="button"
@@ -643,121 +620,10 @@ function PlanContent() {
         </div>
       )}
 
-      {/* TAB 2: REMINDERS */}
+      {/* TAB 2: MERGED REMINDERS & CALENDAR */}
       {tab === "reminders" && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-[#7A5D47]">
-              區分「我 / 大家」提醒，可一鍵加入 Google / Apple 行事曆
-            </p>
-            <button
-              type="button"
-              onClick={() => openReminderModalForDate(todayKey)}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#9A633A] px-3 py-1.5 text-xs font-semibold text-white"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>新增提醒</span>
-            </button>
-          </div>
-
-          {petReminders.length === 0 ? (
-            <div className="rounded-3xl border border-[#EFE3D4] bg-white p-6 text-center text-xs text-[#8A705B]">
-              目前沒有提醒事項，點擊右上角「新增提醒」開始排程！
-            </div>
-          ) : (
-            petReminders.map((rem) => (
-              <div
-                key={rem.id}
-                className={`rounded-2xl border border-[#EFE3D4] bg-white p-3.5 shadow-2xs ${
-                  rem.completed ? "opacity-65" : ""
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleReminder(rem.id)}
-                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
-                      rem.completed
-                        ? "border-[#9A633A] bg-[#9A633A] text-white"
-                        : "border-[#CBB39B] bg-white"
-                    }`}
-                  >
-                    {rem.completed && <Check className="h-3.5 w-3.5 stroke-[3]" />}
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-[#F5E6D3] px-2 py-0.5 text-[10px] font-bold text-[#7A4B28]">
-                        {rem.category}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          rem.scope === "all"
-                            ? "bg-[#EAF4EE] text-[#2E5341]"
-                            : "bg-[#F6EFE8] text-[#6B4E37]"
-                        }`}
-                      >
-                        {rem.scope === "all" ? (
-                          <Users className="h-2.5 w-2.5" />
-                        ) : (
-                          <UserRound className="h-2.5 w-2.5" />
-                        )}
-                        <span>{rem.scope === "all" ? "大家" : "我"}</span>
-                      </span>
-                      <h3
-                        className={`truncate text-sm font-bold text-[#4A2E1A] ${
-                          rem.completed ? "line-through" : ""
-                        }`}
-                      >
-                        {rem.title}
-                      </h3>
-                    </div>
-                    <p className="mt-1 text-xs text-[#7D634F]">{rem.dueText}</p>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                      <a
-                        href={buildGoogleCalendarUrl(
-                          {
-                            title: rem.title,
-                            date: rem.dueDate,
-                            time: rem.time,
-                            details: `類別：${rem.category}\n備註：${rem.dueText}`,
-                          },
-                          activePet.name
-                        )}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#CEE1E2] bg-[#EEF6F7] px-2.5 py-1 text-[11px] font-semibold text-[#355256] hover:bg-[#E1EFF0]"
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                        <span>Google 日曆</span>
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => downloadReminderIcs(rem, activePet.name)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#E5D3BE] bg-[#FFFBF6] px-2.5 py-1 text-[11px] font-semibold text-[#6E4423] hover:bg-[#FAF3EA]"
-                      >
-                        <CalendarPlus className="h-3.5 w-3.5" />
-                        <span>Apple 日曆 (.ics)</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteReminder(rem.id)}
-                        className="ml-auto rounded-lg p-1 text-[#B08A72] hover:bg-[#FDECEA] hover:text-[#B43C31]"
-                        aria-label="刪除提醒"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
-
-      {/* TAB 3: INTERACTIVE CALENDAR (Google & Apple Calendar Sync) */}
-      {tab === "calendar" && (
-        <div className="space-y-4">
+        <div className="space-y-5">
+          <div className="space-y-4">
           {/* Interactive Month Grid Card */}
           <section className="rounded-3xl border border-[#EFE3D4] bg-white p-4 shadow-xs">
             <div className="mb-3 flex items-center justify-between">
@@ -1052,11 +918,128 @@ function PlanContent() {
             )}
           </section>
         </div>
+
+          <div className="space-y-3 border-t border-[#EFE3D4] pt-4">
+            <h3 className="text-sm font-bold text-[#4A2E1A]">全部照護提醒清單（我 / 大家）</h3>
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-[#7A5D47]">
+              區分「我 / 大家」提醒，可一鍵加入 Google / Apple 行事曆
+            </p>
+            <button
+              type="button"
+              onClick={() => openReminderModalForDate(todayKey)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#9A633A] px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>新增提醒</span>
+            </button>
+          </div>
+
+          {petReminders.length === 0 ? (
+            <div className="rounded-3xl border border-[#EFE3D4] bg-white p-6 text-center text-xs text-[#8A705B]">
+              目前沒有提醒事項，點擊右上角「新增提醒」開始排程！
+            </div>
+          ) : (
+            petReminders.map((rem) => (
+              <div
+                key={rem.id}
+                className={`rounded-2xl border border-[#EFE3D4] bg-white p-3.5 shadow-2xs ${
+                  rem.completed ? "opacity-65" : ""
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleReminder(rem.id)}
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
+                      rem.completed
+                        ? "border-[#9A633A] bg-[#9A633A] text-white"
+                        : "border-[#CBB39B] bg-white"
+                    }`}
+                  >
+                    {rem.completed && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-[#F5E6D3] px-2 py-0.5 text-[10px] font-bold text-[#7A4B28]">
+                        {rem.category}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          rem.scope === "all"
+                            ? "bg-[#EAF4EE] text-[#2E5341]"
+                            : "bg-[#F6EFE8] text-[#6B4E37]"
+                        }`}
+                      >
+                        {rem.scope === "all" ? (
+                          <Users className="h-2.5 w-2.5" />
+                        ) : (
+                          <UserRound className="h-2.5 w-2.5" />
+                        )}
+                        <span>{rem.scope === "all" ? "大家" : "我"}</span>
+                      </span>
+                      <h3
+                        className={`truncate text-sm font-bold text-[#4A2E1A] ${
+                          rem.completed ? "line-through" : ""
+                        }`}
+                      >
+                        {rem.title}
+                      </h3>
+                    </div>
+                    <p className="mt-1 text-xs text-[#7D634F]">{rem.dueText}</p>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <a
+                        href={buildGoogleCalendarUrl(
+                          {
+                            title: rem.title,
+                            date: rem.dueDate,
+                            time: rem.time,
+                            details: `類別：${rem.category}\n備註：${rem.dueText}`,
+                          },
+                          activePet.name
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#CEE1E2] bg-[#EEF6F7] px-2.5 py-1 text-[11px] font-semibold text-[#355256] hover:bg-[#E1EFF0]"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        <span>Google 日曆</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => downloadReminderIcs(rem, activePet.name)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#E5D3BE] bg-[#FFFBF6] px-2.5 py-1 text-[11px] font-semibold text-[#6E4423] hover:bg-[#FAF3EA]"
+                      >
+                        <CalendarPlus className="h-3.5 w-3.5" />
+                        <span>Apple 日曆 (.ics)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteReminder(rem.id)}
+                        className="ml-auto rounded-lg p-1 text-[#B08A72] hover:bg-[#FDECEA] hover:text-[#B43C31]"
+                        aria-label="刪除提醒"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+        </div>
       )}
 
-      {/* TAB 4: QUALITY OF LIFE & ADVANCE CARE */}
+      {/* TAB 4: QUALITY OF LIFE & ADVANCE CARE (一生陪牠) */}
       {tab === "quality" && (
         <div className="space-y-4">
+          {/* Chronological Lifetime Timeline (從小到最後的陪伴紀錄) */}
+          <LifetimeJourneyTimeline
+            records={petRecords}
+            qualityLogs={petQualityLogs}
+          />
+
           {/* Phase 4: SVG Trend Chart + AI QoL Trend & Advance Care Brief Generator */}
           <QualityTrendPanel
             logs={petQualityLogs}

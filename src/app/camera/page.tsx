@@ -17,6 +17,8 @@ import {
   Stethoscope,
   Wallet,
 } from "lucide-react";
+import { CameraIconCustomizer } from "@/components/CameraIconCustomizer";
+import { HeaderReminderButton } from "@/components/HeaderReminderButton";
 import { useAppState } from "@/context/AppContext";
 import { cropImageToAvatarDataUrl } from "@/lib/imageUtils";
 
@@ -229,24 +231,10 @@ export default function CuteCameraPage() {
   };
 
   return (
-    <div className="px-4 pt-5 pb-6">
-      {/* Header */}
-      <header className="mb-4 flex items-center justify-between">
-        <Link
-          href="/"
-          aria-label="返回首頁"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EFE3D4] bg-white text-[#5C3A21] hover:bg-[#FAF3EA]"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <div className="text-center">
-          <h1 className="text-lg font-bold text-[#4A2E1A]">毛小孩 AI 相機</h1>
-          <p className="text-[11px] font-medium text-[#8A705B]">
-            拍一下，自動連接到對應功能頁面
-          </p>
-        </div>
-        <div className="w-9" />
-      </header>
+    <div className="px-4 pt-3 pb-6">
+      <p className="mb-2.5 text-center text-[11px] font-medium text-[#8A705B]">
+        拍一下，自動連接到對應功能頁面
+      </p>
 
       {/* Cute Poodle Camera Viewfinder Card */}
       <section className="mb-4 overflow-hidden rounded-3xl border-2 border-[#EED9C0] bg-gradient-to-b from-[#FFF9F0] to-[#F6E6D2] p-4 shadow-xs">
@@ -494,6 +482,11 @@ export default function CuteCameraPage() {
           })}
         </div>
       </section>
+
+      {/* Customizable Q-version "拍一下" camera icon */}
+      <div className="mt-4">
+        <CameraIconCustomizer />
+      </div>
     </div>
   );
 }

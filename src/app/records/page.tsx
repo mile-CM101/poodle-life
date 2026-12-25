@@ -33,6 +33,7 @@ import {
   DietScannerModal,
   ScannedDietPayload,
 } from "@/components/DietScannerModal";
+import { HeaderReminderButton } from "@/components/HeaderReminderButton";
 import { useAppState } from "@/context/AppContext";
 import { getLifeStageInfo } from "@/lib/careCalc";
 import {
@@ -366,14 +367,20 @@ function RecordsContent() {
   const [expItems, setExpItems] = useState<ExpenseLineItem[]>([]);
   const [expNotes, setExpNotes] = useState("");
 
-  const petRecords = useMemo(() => {
+  const [dietCategoryFilter, setDietCategoryFilter] = useState<"全部" | MealType>("全部");
+  const [calShowCategoryList, setCalShowCategoryList] = useState(false);
+
+  const allPetHealthRecords = useMemo(() => {
     return state.records
       .filter((r) => r.petId === activePet.id)
-      .filter((r) =>
-        selectedCategory === "全部" ? true : r.category === selectedCategory
-      )
       .sort((a, b) => b.date.localeCompare(a.date));
-  }, [state.records, activePet.id, selectedCategory]);
+  }, [state.records, activePet.id]);
+
+  const petRecords = useMemo(() => {
+    return allPetHealthRecords.filter((r) =>
+      selectedCategory === "全部" ? true : r.category === selectedCategory
+    );
+  }, [allPetHealthRecords, selectedCategory]);
 
   const allPetExpenses = useMemo(() => {
     return (state.expenses ?? [])
@@ -690,34 +697,28 @@ function RecordsContent() {
   };
 
   return (
-    <div className="px-4 pt-5 pb-6">
-      {/* Header */}
-      <header className="no-print mb-3 flex items-center justify-between">
-        <Link
-          href="/"
-          aria-label="返回首頁"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EFE3D4] bg-white text-[#5C3A21] hover:bg-[#FAF3EA]"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="text-lg font-bold text-[#4A2E1A]">
+    <div className="px-4 pt-3 pb-6">
+      {/* Compact Page Sub-bar (global header is sticky in AppShell) */}
+      <div className="no-print mb-2.5 flex items-center justify-between">
+        <span className="text-xs font-bold text-[#6E4B2E]">
           {mainTab === "health"
-            ? "健康紀錄"
+            ? "健康紀錄管理"
             : mainTab === "diet"
-              ? "飲食紀錄"
-              : "支出紀錄"}
-        </h1>
+              ? "飲食紀錄管理"
+              : "支出紀錄管理"}
+        </span>
         <button
           type="button"
           onClick={() => setShowTip((v) => !v)}
           aria-label="使用說明"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EFE3D4] bg-white text-[#7A5D47] hover:bg-[#FAF3EA]"
+          className="inline-flex items-center gap-1 rounded-full border border-[#EFE3D4] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#7A5D47] hover:bg-[#FAF3EA]"
         >
-          <HelpCircle className="h-4.5 w-4.5" />
+          <HelpCircle className="h-3.5 w-3.5" />
+          <span>使用說明</span>
         </button>
-      </header>
+      </div>
 
-      {/* Main Segmented Toggle: 健康病歷 | 飲食紀錄 | 支出 */}
+      {/* Main Segmented Toggle: 健康紀錄 | 飲食紀錄 | 支出紀錄 */}
       <div className="no-print mb-4 grid grid-cols-3 gap-1.5 rounded-2xl border border-[#EFE3D4] bg-[#FBF2E6] p-1.5">
         <button
           type="button"
@@ -729,7 +730,7 @@ function RecordsContent() {
           }`}
         >
           <ClipboardList className="h-3.5 w-3.5" />
-          <span>健康病歷</span>
+          <span>健康紀錄</span>
         </button>
         <button
           type="button"
@@ -753,7 +754,7 @@ function RecordsContent() {
           }`}
         >
           <Wallet className="h-3.5 w-3.5" />
-          <span>支出</span>
+          <span>支出紀錄</span>
         </button>
       </div>
 
@@ -763,7 +764,7 @@ function RecordsContent() {
             ? "你可以直接拍下動物醫院收據或檢驗報告，讓 Gemini AI 自動整理成結構化時間軸；看診前按下方「匯出就診摘要」即可一鍵複製或列印給獸醫看！"
             : mainTab === "diet"
               ? "支援「QR Code 掃描」與「NFC 感應讀取」飼料罐／碗旁標籤快速記錄每餐克數與熱量，也能手動新增與用日曆檢視。"
-              : "在「支出」頁面可以手動輸入 8 大分類與消費細項，也能直接拍照／上傳發票與收據，由 AI OCR 自動辨識細項金額！"}
+              : "在「支出紀錄」頁面可以手動輸入 8 大分類與消費細項，也能直接拍照／上傳發票與收據，由 AI OCR 自動辨識細項金額！"}
         </div>
       )}
 
@@ -904,7 +905,7 @@ function RecordsContent() {
                     {calYear} 年 {calMonth + 1} 月
                   </span>
                   <span className="rounded-full bg-[#FDF3F0] px-2 py-0.5 text-[10px] font-bold text-[#9E3D26]">
-                    健康病歷日曆
+                    健康紀錄日曆
                   </span>
                   <button
                     type="button"
@@ -922,6 +923,42 @@ function RecordsContent() {
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
+              </div>
+              <div className="mb-2.5 flex flex-wrap items-center gap-1.5 border-b border-[#F4ECE1] pb-2.5">
+                {["全部", ...RECORD_CATEGORIES].map((cat) => {
+                  const count =
+                    cat === "全部"
+                      ? allPetHealthRecords.length
+                      : allPetHealthRecords.filter((r) => r.category === cat)
+                          .length;
+                  const active = selectedCategory === cat;
+                  return (
+                    <button
+                      key={`cal-cat-${cat}`}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory(cat);
+                        setCalShowCategoryList(true);
+                      }}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
+                        active
+                          ? "bg-[#9A633A] text-white shadow-2xs"
+                          : "border border-[#EADBC9] bg-[#FFFBF6] text-[#7A5D47] hover:bg-[#FAF3EA]"
+                      }`}
+                    >
+                      <span>{cat}</span>
+                      <span
+                        className={`rounded-full px-1 text-[9px] leading-tight ${
+                          active
+                            ? "bg-white/25 text-white"
+                            : "bg-[#F2E5D5] text-[#8B5732]"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
               <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-bold text-[#8A705B]">
                 {["日", "一", "二", "三", "四", "五", "六"].map((w) => (
@@ -947,7 +984,10 @@ function RecordsContent() {
                     <button
                       key={cell.dateKey}
                       type="button"
-                      onClick={() => setSelectedDateKey(cell.dateKey!)}
+                      onClick={() => {
+                        setSelectedDateKey(cell.dateKey!);
+                        setCalShowCategoryList(false);
+                      }}
                       className={`flex h-11 flex-col items-center justify-center rounded-xl border text-xs font-semibold transition ${
                         isSel
                           ? "border-[#9A633A] bg-[#9A633A] text-white"
@@ -983,24 +1023,37 @@ function RecordsContent() {
                   );
                 })}
               </div>
-              <div className="mt-2.5 flex items-center justify-between border-t border-[#F4ECE1] pt-2 text-[11px] text-[#7A5D47]">
-                <span>已選日期：{selectedDateKey.replaceAll("-", "/")}</span>
-                <span>
-                  共{" "}
-                  {
-                    petRecords.filter(
-                      (r) => normalizeDateKey(r.date) === selectedDateKey
-                    ).length
-                  }{" "}
-                  筆紀錄
-                </span>
+              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#F4ECE1] pt-2 text-[11px] text-[#7A5D47]">
+                {calShowCategoryList ? (
+                  <>
+                    <span>
+                      分類篩選：<strong>{selectedCategory}</strong>（點日期看單日）
+                    </span>
+                    <span className="shrink-0 font-bold text-[#9A633A]">
+                      共 {petRecords.length} 筆
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span>已選日期：{selectedDateKey.replaceAll("-", "/")}</span>
+                    <span>
+                      共{" "}
+                      {
+                        petRecords.filter(
+                          (r) => normalizeDateKey(r.date) === selectedDateKey
+                        ).length
+                      }{" "}
+                      筆紀錄
+                    </span>
+                  </>
+                )}
               </div>
             </section>
           )}
 
           {(() => {
             const displayRecords =
-              viewMode === "calendar"
+              viewMode === "calendar" && !calShowCategoryList
                 ? petRecords.filter(
                     (r) => normalizeDateKey(r.date) === selectedDateKey
                   )
@@ -1539,6 +1592,40 @@ function RecordsContent() {
             </button>
           </section>
 
+          {/* Diet Meal-Type Filter Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {(["全部", ...MEAL_TYPES] as const).map((mt) => {
+              const count =
+                mt === "全部"
+                  ? petDietRecords.length
+                  : petDietRecords.filter((d) => d.mealType === mt).length;
+              const active = dietCategoryFilter === mt;
+              return (
+                <button
+                  key={`diet-cat-${mt}`}
+                  type="button"
+                  onClick={() => setDietCategoryFilter(mt)}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    active
+                      ? "bg-[#9A633A] text-white"
+                      : "border border-[#EADBC9] bg-white text-[#7A5D47] hover:bg-[#FAF3EA]"
+                  }`}
+                >
+                  <span>{mt}</span>
+                  <span
+                    className={`rounded-full px-1 text-[9px] leading-tight ${
+                      active
+                        ? "bg-white/25 text-white"
+                        : "bg-[#F2E5D5] text-[#8B5732]"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           {/* Diet View Switcher */}
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[15px] font-bold text-[#4A2E1A]">
@@ -1621,9 +1708,13 @@ function RecordsContent() {
                   if (!cell.day || !cell.dateKey) {
                     return <div key={`dc-e-${idx}`} className="h-12" />;
                   }
-                  const dayDiets = petDietRecords.filter(
-                    (d) => normalizeDateKey(d.date) === cell.dateKey
-                  );
+                  const dayDiets = petDietRecords
+                    .filter((d) =>
+                      dietCategoryFilter === "全部"
+                        ? true
+                        : d.mealType === dietCategoryFilter
+                    )
+                    .filter((d) => normalizeDateKey(d.date) === cell.dateKey);
                   const dayKcal = dayDiets.reduce(
                     (acc, d) => acc + (Number(d.kcal) || 0),
                     0
@@ -1668,12 +1759,17 @@ function RecordsContent() {
           )}
 
           {(() => {
+            const filteredDiets = petDietRecords.filter((d) =>
+              dietCategoryFilter === "全部"
+                ? true
+                : d.mealType === dietCategoryFilter
+            );
             const displayDiets =
               viewMode === "calendar"
-                ? petDietRecords.filter(
+                ? filteredDiets.filter(
                     (d) => normalizeDateKey(d.date) === selectedDateKey
                   )
-                : petDietRecords;
+                : filteredDiets;
             return (
               <section className="space-y-3">
                 {displayDiets.length === 0 ? (

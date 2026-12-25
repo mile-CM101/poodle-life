@@ -26,6 +26,7 @@ import {
   ShieldAlert,
   Star,
 } from "lucide-react";
+import { HeaderReminderButton } from "@/components/HeaderReminderButton";
 import { useAppState } from "@/context/AppContext";
 import { FavoriteVet, VetComment } from "@/types/poodle";
 
@@ -555,27 +556,10 @@ export default function NearbyVetsPage() {
   const mapCenter = originCoords ?? { lat: 25.0412, lng: 121.6115 };
 
   return (
-    <div className="px-4 pt-5 pb-6">
-      {/* Header */}
-      <header className="mb-4 flex items-center justify-between">
-        <Link
-          href="/"
-          aria-label="返回首頁"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EFE3D4] bg-white text-[#5C3A21] hover:bg-[#FAF3EA]"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <div className="text-center">
-          <h1 className="flex items-center justify-center gap-1.5 text-lg font-bold text-[#4A2E1A]">
-            <Hospital className="h-5 w-5 text-[#497B60]" />
-            <span>就近獸醫院</span>
-          </h1>
-          <p className="text-[11px] font-medium text-[#7D634F]">
-            距離我附近的獸醫院
-          </p>
-        </div>
-        <div className="w-9" />
-      </header>
+    <div className="px-4 pt-3 pb-6">
+      <p className="mb-2.5 text-center text-[11px] font-medium text-[#7D634F]">
+        距離我附近的獸醫院・24 小時急診與導航
+      </p>
 
       {/* 【B】Top Favorite Vet Hospitals Section */}
       <section className="mb-4 rounded-3xl border border-[#F0D9B5] bg-[#FFF8EB] p-3.5 shadow-xs">

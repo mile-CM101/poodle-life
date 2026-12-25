@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { CareToolsModals } from "@/components/CareToolsModals";
 import { CommunityAssistantTab } from "@/components/CommunityAssistantTab";
+import { HeaderReminderButton } from "@/components/HeaderReminderButton";
 import { HealthQuizPanel } from "@/components/HealthQuizPanel";
 import { SymptomCameraModal } from "@/components/SymptomCameraModal";
 import { useAppState } from "@/context/AppContext";
@@ -479,56 +480,22 @@ function AssistantContent() {
   };
 
   return (
-    <div className="px-4 pt-5 pb-6">
-      {/* Header */}
-      <header className="mb-3 flex items-center justify-between">
-        <Link
-          href="/"
-          aria-label="返回首頁"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EFE3D4] bg-white text-[#5C3A21] hover:bg-[#FAF3EA]"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <div className="text-center">
-          <h1 className="flex items-center justify-center gap-1.5 text-lg font-bold text-[#4A2E1A]">
-            <Bot className="h-5 w-5 text-[#9A633A]" />
-            <span>
-              {mode === "symptom"
-                ? "AI 症狀助手"
-                : mode === "recommend"
-                  ? "一問懂牠推薦"
-                  : mode === "care"
-                    ? "AI 照護助手"
-                    : "經驗社群庫"}
-            </span>
-          </h1>
-          <span className="mt-0.5 inline-block rounded-full bg-[#F5E4CF] px-2.5 py-0.5 text-[11px] font-medium text-[#7F5230]">
-            {mode === "symptom"
-              ? "一察護牠・AI 智能評估與就醫建議"
-              : mode === "recommend"
-                ? "13 題健康問卷・個人化適配推薦"
-                : mode === "care"
-                  ? "日常照護・補貨・住宿・協尋"
-                  : "飼主經驗趨勢・AI 歸類與社團"}
-          </span>
-        </div>
-        <div className="w-9" />
-      </header>
+    <div className="px-4 pt-3 pb-6">
+      {/* Compact mode badge (global header is sticky in AppShell) */}
+      <div className="mb-2.5 text-center">
+        <span className="inline-block rounded-full bg-[#F5E4CF] px-3 py-0.5 text-[11px] font-medium text-[#7F5230]">
+          {mode === "symptom"
+            ? "一察護牠・AI 智能評估與就醫建議"
+            : mode === "recommend"
+              ? "一問懂牠・13 題健康問卷適配推薦"
+              : mode === "care"
+                ? "照護助手・補貨・住宿・協尋"
+                : "經驗社群庫・飼主趨勢與社團"}
+        </span>
+      </div>
 
-      {/* 4-Tab Mode Switcher: 症狀助手 | 懂牠推薦 | 照護助手 | 經驗社群 */}
+      {/* 4-Tab Mode Switcher: 一問懂牠 | 一察護牠 | 照護助手 | 經驗社群 */}
       <div className="mb-3 grid grid-cols-4 gap-1 rounded-2xl border border-[#EFE3D4] bg-[#FBF2E6] p-1">
-        <button
-          type="button"
-          onClick={() => setMode("symptom")}
-          className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition ${
-            mode === "symptom"
-              ? "bg-[#497B80] text-white shadow-xs"
-              : "text-[#5F7B7F] hover:bg-white/70"
-          }`}
-        >
-          <Stethoscope className="h-3.5 w-3.5" />
-          <span>症狀助手</span>
-        </button>
         <button
           type="button"
           onClick={() => setMode("recommend")}
@@ -539,7 +506,19 @@ function AssistantContent() {
           }`}
         >
           <Sparkles className="h-3.5 w-3.5" />
-          <span>懂牠推薦</span>
+          <span>一問懂牠</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode("symptom")}
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition ${
+            mode === "symptom"
+              ? "bg-[#497B80] text-white shadow-xs"
+              : "text-[#5F7B7F] hover:bg-white/70"
+          }`}
+        >
+          <Stethoscope className="h-3.5 w-3.5" />
+          <span>一察護牠</span>
         </button>
         <button
           type="button"
