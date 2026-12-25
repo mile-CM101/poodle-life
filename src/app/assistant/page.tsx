@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { CareToolsModals } from "@/components/CareToolsModals";
 import { CommunityAssistantTab } from "@/components/CommunityAssistantTab";
+import { HealthQuizPanel } from "@/components/HealthQuizPanel";
 import { SymptomCameraModal } from "@/components/SymptomCameraModal";
 import { useAppState } from "@/context/AppContext";
 import { getLifeStageInfo } from "@/lib/careCalc";
@@ -136,17 +137,24 @@ function getDemoCareEntry(petId: string, petName: string): CareQaEntry {
 function AssistantContent() {
   const searchParams = useSearchParams();
   const initialMode = searchParams.get("mode");
-  const [mode, setMode] = useState<"symptom" | "care" | "community">(
-    initialMode === "care" || initialMode === "community"
+  const [mode, setMode] = useState<
+    "symptom" | "recommend" | "care" | "community"
+  >(
+    initialMode === "recommend" ||
+      initialMode === "care" ||
+      initialMode === "community"
       ? initialMode
       : "symptom"
   );
+  const [showDemoSymptom, setShowDemoSymptom] = useState(false);
+  const [showDemoCare, setShowDemoCare] = useState(false);
   const [activeCareTool, setActiveCareTool] = useState<
     "restock" | "boarding" | "lost" | null
   >(null);
 
   useEffect(() => {
     if (
+      initialMode === "recommend" ||
       initialMode === "care" ||
       initialMode === "symptom" ||
       initialMode === "community"
@@ -487,28 +495,32 @@ function AssistantContent() {
             <span>
               {mode === "symptom"
                 ? "AI 症狀助手"
-                : mode === "care"
-                  ? "AI 照護助手"
-                  : "社群助手"}
+                : mode === "recommend"
+                  ? "一問懂牠推薦"
+                  : mode === "care"
+                    ? "AI 照護助手"
+                    : "經驗社群庫"}
             </span>
           </h1>
           <span className="mt-0.5 inline-block rounded-full bg-[#F5E4CF] px-2.5 py-0.5 text-[11px] font-medium text-[#7F5230]">
             {mode === "symptom"
-              ? "AI 智能評估・照護與就醫建議"
-              : mode === "care"
-                ? "日常照護・補貨・住宿・協尋"
-                : "最新毛小孩社團・收藏與話題搜尋"}
+              ? "一察護牠・AI 智能評估與就醫建議"
+              : mode === "recommend"
+                ? "13 題健康問卷・個人化適配推薦"
+                : mode === "care"
+                  ? "日常照護・補貨・住宿・協尋"
+                  : "飼主經驗趨勢・AI 歸類與社團"}
           </span>
         </div>
         <div className="w-9" />
       </header>
 
-      {/* Triple Mode Switcher: 症狀助手 | 照護助手 | 社群助手 */}
-      <div className="mb-3 grid grid-cols-3 gap-1.5 rounded-2xl border border-[#EFE3D4] bg-[#FBF2E6] p-1.5">
+      {/* 4-Tab Mode Switcher: 症狀助手 | 懂牠推薦 | 照護助手 | 經驗社群 */}
+      <div className="mb-3 grid grid-cols-4 gap-1 rounded-2xl border border-[#EFE3D4] bg-[#FBF2E6] p-1">
         <button
           type="button"
           onClick={() => setMode("symptom")}
-          className={`flex items-center justify-center gap-1 rounded-xl py-2 text-xs font-bold transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition ${
             mode === "symptom"
               ? "bg-[#497B80] text-white shadow-xs"
               : "text-[#5F7B7F] hover:bg-white/70"
@@ -519,8 +531,20 @@ function AssistantContent() {
         </button>
         <button
           type="button"
+          onClick={() => setMode("recommend")}
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition ${
+            mode === "recommend"
+              ? "bg-[#497B60] text-white shadow-xs"
+              : "text-[#3B614C] hover:bg-white/70"
+          }`}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>懂牠推薦</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setMode("care")}
-          className={`flex items-center justify-center gap-1 rounded-xl py-2 text-xs font-bold transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition ${
             mode === "care"
               ? "bg-[#9A633A] text-white shadow-xs"
               : "text-[#7A5D47] hover:bg-white/70"
@@ -532,14 +556,14 @@ function AssistantContent() {
         <button
           type="button"
           onClick={() => setMode("community")}
-          className={`flex items-center justify-center gap-1 rounded-xl py-2 text-xs font-bold transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition ${
             mode === "community"
-              ? "bg-[#497B60] text-white shadow-xs"
-              : "text-[#3B614C] hover:bg-white/70"
+              ? "bg-[#8E5B37] text-white shadow-xs"
+              : "text-[#7A5D47] hover:bg-white/70"
           }`}
         >
           <Users className="h-3.5 w-3.5" />
-          <span>社群助手</span>
+          <span>經驗社群</span>
         </button>
       </div>
 
@@ -748,8 +772,35 @@ function AssistantContent() {
             </div>
           )}
 
-          {currentAssessment && (
+          {currentAssessment &&
+            (currentAssessment.isDemo && !showDemoSymptom ? (
+              <button
+                type="button"
+                onClick={() => setShowDemoSymptom(true)}
+                className="flex w-full items-center justify-between rounded-2xl border border-[#E5D7C6] bg-[#FAF3EA] px-4 py-3 text-left text-xs font-semibold text-[#6E4B2E] transition hover:bg-[#F3E5D3]"
+              >
+                <span className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#9A633A]" />
+                  <span>查看示範評估結果（尚未輸入實際症狀時）</span>
+                </span>
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#8B5732]">
+                  展開
+                </span>
+              </button>
+            ) : (
             <div className="space-y-3">
+              {currentAssessment.isDemo && (
+                <div className="flex items-center justify-between rounded-xl bg-[#FAF3EA] px-3 py-1.5 text-[11px] text-[#7A5D47]">
+                  <span>目前顯示為示範評估範例</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowDemoSymptom(false)}
+                    className="font-bold text-[#8B5732] hover:underline"
+                  >
+                    收合
+                  </button>
+                </div>
+              )}
               <div className="flex items-start gap-2.5">
                 <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EAD6C0] text-[#6E4423]">
                   <User className="h-4 w-4" />
@@ -817,9 +868,15 @@ function AssistantContent() {
                 <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E8F2F3] text-[#497B80]">
                   <Bot className="h-4 w-4" />
                 </span>
-                <p className="flex-1 pt-1 text-xs leading-relaxed text-[#5C4432]">
-                  {currentAssessment.intro}
-                </p>
+                <div className="flex-1 pt-0.5">
+                  <span className="mb-1 inline-flex items-center gap-1 rounded-full border border-[#CDE0D3] bg-[#EAF4EE] px-2 py-0.5 text-[10px] font-bold text-[#2E5341]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#2F735B]" />
+                    貴賓犬照護知識庫（RAG 參考，非獸醫診斷）
+                  </span>
+                  <p className="text-xs leading-relaxed text-[#5C4432]">
+                    {currentAssessment.intro}
+                  </p>
+                </div>
               </div>
 
               <div className="rounded-2xl border border-[#EEDFC9] bg-[#FFFDF8] p-3.5 shadow-2xs">
@@ -900,9 +957,12 @@ function AssistantContent() {
                 <span>本工具提供照護建議，不取代獸醫診斷。</span>
               </p>
             </div>
-          )}
+            ))}
         </>
       )}
+
+      {/* ==================== MODE 1.5: 13-QUESTION QUIZ & RECOMMENDATIONS ==================== */}
+      {mode === "recommend" && <HealthQuizPanel />}
 
       {/* ==================== MODE 2: CARE ASSISTANT ==================== */}
       {mode === "care" && (
@@ -1043,8 +1103,35 @@ function AssistantContent() {
           )}
 
           {/* Structured Care Response Cards */}
-          {currentCareEntry && (
+          {currentCareEntry &&
+            (currentCareEntry.isDemo && !showDemoCare ? (
+              <button
+                type="button"
+                onClick={() => setShowDemoCare(true)}
+                className="flex w-full items-center justify-between rounded-2xl border border-[#E5D7C6] bg-[#FAF3EA] px-4 py-3 text-left text-xs font-semibold text-[#6E4B2E] transition hover:bg-[#F3E5D3]"
+              >
+                <span className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#9A633A]" />
+                  <span>查看示範照護問答範例</span>
+                </span>
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#8B5732]">
+                  展開
+                </span>
+              </button>
+            ) : (
             <div className="space-y-3">
+              {currentCareEntry.isDemo && (
+                <div className="flex items-center justify-between rounded-xl bg-[#FAF3EA] px-3 py-1.5 text-[11px] text-[#7A5D47]">
+                  <span>目前顯示為示範照護問答</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowDemoCare(false)}
+                    className="font-bold text-[#8B5732] hover:underline"
+                  >
+                    收合
+                  </button>
+                </div>
+              )}
               {/* User Question */}
               <div className="flex items-start gap-2.5">
                 <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EAD6C0] text-[#6E4423]">
@@ -1148,7 +1235,7 @@ function AssistantContent() {
                 </div>
               )}
             </div>
-          )}
+            ))}
         </div>
       )}
 

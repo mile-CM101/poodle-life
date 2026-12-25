@@ -98,6 +98,29 @@ export interface SymptomAssessment {
   photoOnlyRecord?: boolean;
 }
 
+export interface RecommendationItem {
+  name: string;
+  reason: string;
+  caution?: string;
+  priority: "高" | "中";
+}
+
+export interface PersonalizedRecommendation {
+  completedAt: string;
+  answers: Record<string, string>;
+  summary: string;
+  careFocus: string[];
+  categories: {
+    nutrition: RecommendationItem[];
+    treats: RecommendationItem[];
+    supplements: RecommendationItem[];
+    toys: RecommendationItem[];
+    accessories: RecommendationItem[];
+  };
+  dailyCareTips: string[];
+  source: "ai" | "local";
+}
+
 export interface WeeklyTask {
   id: string;
   petId: string;

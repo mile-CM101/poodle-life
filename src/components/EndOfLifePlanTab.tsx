@@ -4,10 +4,12 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   Check,
   Copy,
+  ExternalLink,
   Feather,
   Flame,
   Heart,
   HeartHandshake,
+  MapPin,
   Plus,
   Printer,
   ShieldCheck,
@@ -132,6 +134,7 @@ export function EndOfLifePlanTab() {
   const [plan, setPlan] = useState<EolPlanData>(() =>
     buildDefaultPlan(emergencyHospital)
   );
+  const [resourceArea, setResourceArea] = useState("台北市");
   const [hydrated, setHydrated] = useState(false);
   const [newCheckText, setNewCheckText] = useState("");
   const [copied, setCopied] = useState(false);
@@ -289,6 +292,87 @@ export function EndOfLifePlanTab() {
                 自動儲存於本機（更新於 {plan.updatedAt}）
               </p>
             )}
+          </div>
+        </div>
+      </section>
+
+      {/* Integrated Hospice & Aftercare Resource Finder */}
+      <section className="rounded-3xl border border-[#CDE0D3] bg-[#F4FAF6] p-4 shadow-xs">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#2E5341]">
+            <MapPin className="h-4 w-4 text-[#497B60]" />
+            <span>安寧照護與善終資源查詢</span>
+          </h3>
+          <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#497B60]">
+            一鍵地圖搜尋
+          </span>
+        </div>
+        <p className="mb-2.5 text-[11px] leading-relaxed text-[#4C705C]">
+          輸入所在縣市或區域，快速查詢附近的到府安寧獸醫、24H 急診與合法寵物善終禮儀單位。
+        </p>
+        <input
+          value={resourceArea}
+          onChange={(e) => setResourceArea(e.target.value)}
+          placeholder="例如：台北市、新北市板橋區、台中市"
+          className="mb-2.5 w-full rounded-xl border border-[#CDE0D3] bg-white px-3 py-2 text-xs outline-none focus:border-[#497B60]"
+        />
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {[
+            {
+              label: "到府安寧獸醫",
+              query: `${resourceArea || "台灣"} 寵物 到府安寧 獸醫`,
+            },
+            {
+              label: "24H 急診動物醫院",
+              query: `${resourceArea || "台灣"} 24小時 急診 動物醫院`,
+            },
+            {
+              label: "合法寵物善終禮儀",
+              query: `${resourceArea || "台灣"} 合法 寵物善終 火化 禮儀`,
+            },
+          ].map((resItem) => (
+            <a
+              key={resItem.label}
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                resItem.query
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-1 rounded-xl border border-[#BBD4C4] bg-white px-2.5 py-2 text-[11px] font-bold text-[#2E5341] transition hover:bg-[#EAF4EE]"
+            >
+              <span>{resItem.label}</span>
+              <ExternalLink className="h-3 w-3 shrink-0" />
+            </a>
+          ))}
+        </div>
+        <div className="mt-2.5 rounded-xl bg-white/85 px-3 py-2 text-[11px] leading-relaxed text-[#4C705C]">
+          <p className="font-bold text-[#2E5341]">挑選合法單位小提醒：</p>
+          <p className="mt-0.5">
+            建議確認寵物善終業者具備合法登記、公開個別火化流程與價格明細，並提前將聯繫資訊填入上方欄位與家人共享。
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                updatePlan({
+                  vetContact: `${resourceArea || "住家附近"}到府安寧／24H 急診獸醫（待補電話）`,
+                })
+              }
+              className="rounded-full border border-[#CDE0D3] bg-[#EAF4EE] px-2.5 py-0.5 text-[10px] font-bold text-[#2E5341]"
+            >
+              帶入「急診／安寧獸醫」備忘
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                updatePlan({
+                  funeralServiceName: `${resourceArea || "住家附近"}合法善終禮儀（待確認）`,
+                })
+              }
+              className="rounded-full border border-[#CDE0D3] bg-[#EAF4EE] px-2.5 py-0.5 text-[10px] font-bold text-[#2E5341]"
+            >
+              帶入「善終禮儀」備忘
+            </button>
           </div>
         </div>
       </section>

@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { PawPrint, Sparkles, Volume2, VolumeX } from "lucide-react";
 
 export const INTRO_REPLAY_EVENT = "poodle-life:replay-intro";
+const INTRO_SESSION_KEY = "poodle-life-intro-session-v1";
 
 const CURTAIN_END_MS = 1200;
 const EXIT_START_MS = 4500;
@@ -12,9 +14,11 @@ const TOTAL_DURATION_MS = 5000;
 type IntroPhase = "idle" | "curtain" | "video" | "exiting" | "done";
 
 export function IntroSplashOverlay() {
+  const pathname = usePathname();
   const [phase, setPhase] = useState<IntroPhase>("idle");
   const [muted, setMuted] = useState(true);
   const [progress, setProgress] = useState(0);
+  const [videoError, setVideoError] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const timersRef = useRef<number[]>([]);
@@ -35,12 +39,18 @@ export function IntroSplashOverlay() {
     if (videoRef.current) {
       videoRef.current.pause();
     }
+    try {
+      window.sessionStorage.setItem(INTRO_SESSION_KEY, "1");
+    } catch {
+      // Ignore storage access errors
+    }
     setProgress(100);
     setPhase("done");
   }, [clearScheduled]);
 
   const startSequence = useCallback(() => {
     clearScheduled();
+    setVideoError(false);
     setPhase("curtain");
     setProgress(0);
     startTimeRef.current = performance.now();
@@ -90,8 +100,21 @@ export function IntroSplashOverlay() {
   }, [clearScheduled, finishIntro]);
 
   useEffect(() => {
-    // Play on every fresh App launch/reload; stays unmounted across in-app tab navigation.
-    startSequence();
+    // Skip intro on urgent/utility deep links (/vets, /camera) and play once per session.
+    const isUrgentRoute = pathname === "/vets" || pathname === "/camera";
+    let seenThisSession = false;
+    try {
+      seenThisSession =
+        window.sessionStorage.getItem(INTRO_SESSION_KEY) === "1";
+    } catch {
+      seenThisSession = false;
+    }
+
+    if (!isUrgentRoute && !seenThisSession) {
+      startSequence();
+    } else {
+      setPhase("done");
+    }
 
     const handleReplay = () => {
       startSequence();
@@ -102,6 +125,8 @@ export function IntroSplashOverlay() {
       window.removeEventListener(INTRO_REPLAY_EVENT, handleReplay);
       clearScheduled();
     };
+    // Run initial check only once on mount so in-app navigation never replays it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clearScheduled, startSequence]);
 
   const handleToggleMute = () => {
@@ -138,14 +163,29 @@ export function IntroSplashOverlay() {
           phase === "curtain" ? "opacity-0" : "opacity-100"
         }`}
       >
-        <video
-          ref={videoRef}
-          src="/intro/pawlife-5s-animation.mp4"
-          muted={muted}
-          playsInline
-          preload="auto"
-          className="h-full w-full object-contain"
-        />
+        {!videoError ? (
+          <video
+            ref={videoRef}
+            src="/intro/pawlife-5s-animation.mp4"
+            muted={muted}
+            playsInline
+            preload="auto"
+            onError={() => setVideoError(true)}
+            className="h-full w-full object-contain"
+          />
+        ) : (
+          <div className="flex flex-col items-center justify-center px-6 text-center">
+            <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-3xl border border-[#F5DEC2]/30 bg-gradient-to-br from-[#B87B49] to-[#7D4B26]">
+              <PawPrint className="h-10 w-10 text-[#FFF8EE]" />
+            </div>
+            <p className="text-xl font-extrabold tracking-wide text-[#FFF7EC]">
+              Poodle Life
+            </p>
+            <p className="mt-1.5 text-xs text-[#E6C7A3]">
+              貴賓犬全生命週期 AI 照護助手
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Opening curtain splash layer (0ms - 1200ms) */}
@@ -205,7 +245,7 @@ export function IntroSplashOverlay() {
       </div>
 
       {/* Bottom subtle branding & 5-second progress bar */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-10">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-5 pb-4 pt-10">
         <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-[#F7E6D0]">
           <span className="flex items-center gap-1.5 font-semibold tracking-wide">
             <PawPrint className="h-3.5 w-3.5 text-[#F2B872]" />

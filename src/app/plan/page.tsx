@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { EndOfLifePlanTab } from "@/components/EndOfLifePlanTab";
 import { PoodleAvatar } from "@/components/PoodleAvatar";
+import { QualityTrendPanel } from "@/components/QualityTrendPanel";
 import { useAppState } from "@/context/AppContext";
 import {
   buildGoogleCalendarUrl,
@@ -1056,6 +1057,13 @@ function PlanContent() {
       {/* TAB 4: QUALITY OF LIFE & ADVANCE CARE */}
       {tab === "quality" && (
         <div className="space-y-4">
+          {/* Phase 4: SVG Trend Chart + AI QoL Trend & Advance Care Brief Generator */}
+          <QualityTrendPanel
+            logs={petQualityLogs}
+            recentRecords={petRecords}
+            advanceCareNote={currentAdvanceNote}
+          />
+
           <section className="rounded-3xl border border-[#EED9C4] bg-[#FBF1E5] p-4 shadow-xs">
             <h2 className="mb-1.5 flex items-center gap-2 text-sm font-bold text-[#4A2E1A]">
               <HeartHandshake className="h-4.5 w-4.5 text-[#9A633A]" />

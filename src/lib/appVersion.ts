@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.2.1.1";
+export const APP_VERSION = "0.3.1225.1508";
 export const APP_VERSION_LABEL = `Ver ${APP_VERSION}`;
 
 export function compareVersions(current: string, latest: string): number {

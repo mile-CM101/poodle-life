@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bell,
@@ -19,6 +19,7 @@ import {
   RotateCcw,
   Scale,
   Scissors,
+  Sparkles,
   Stethoscope,
   UserRound,
   Users,
@@ -45,6 +46,21 @@ export default function HomePage() {
   const [petBreed, setPetBreed] = useState<PoodleBreed>(activePet.breed);
   const [petAge, setPetAge] = useState(String(activePet.ageYears));
   const [petWeight, setPetWeight] = useState(String(activePet.weightKg));
+  const [quizDone, setQuizDone] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("poodle-life-quiz-v1");
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        setQuizDone(Boolean(parsed && parsed[activePet.id]));
+      } else {
+        setQuizDone(false);
+      }
+    } catch {
+      setQuizDone(false);
+    }
+  }, [activePet.id]);
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -290,6 +306,31 @@ export default function HomePage() {
           </p>
         )}
       </section>
+
+      {/* ① 一問懂牠 CTA Banner */}
+      <Link
+        href="/assistant?mode=recommend"
+        className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[#CDE0D3] bg-gradient-to-r from-[#EAF4EE] to-[#F7FBF8] px-4 py-3 shadow-2xs transition hover:-translate-y-0.5"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-[#497B60] shadow-2xs">
+            <Sparkles className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-[#2E5341]">
+              一問懂牠｜13 題健康適配檢測
+            </p>
+            <p className="truncate text-[11px] text-[#4C705C]">
+              {quizDone
+                ? `已完成檢測・查看 ${activePet.name} 專屬推薦`
+                : "1 分鐘測驗・自動推薦營養、保健品與玩具"}
+            </p>
+          </div>
+        </div>
+        <span className="shrink-0 rounded-full bg-[#497B60] px-2.5 py-1 text-[10px] font-bold text-white">
+          {quizDone ? "查看推薦" : "開始測驗"}
+        </span>
+      </Link>
 
       {/* Today's Reminders */}
       <section className="mb-4 rounded-3xl border border-[#EFE3D4] bg-white p-4 shadow-xs">

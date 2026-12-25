@@ -12,6 +12,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { OwnerExperienceHub } from "@/components/OwnerExperienceHub";
 import { useAppState } from "@/context/AppContext";
 import { CommunityGroup } from "@/types/poodle";
 
@@ -136,6 +137,7 @@ function getPlatformBadge(platform: CommunityGroup["platform"]) {
 
 export function CommunityAssistantTab() {
   const { state, toggleFavoriteCommunity, isFavoriteCommunity } = useAppState();
+  const [innerTab, setInnerTab] = useState<"experience" | "groups">("experience");
   const [searchText, setSearchText] = useState("");
   const [customGroups, setCustomGroups] = useState<CommunityGroup[]>([]);
   const [urlOverrides, setUrlOverrides] = useState<Record<string, string>>({});
@@ -293,6 +295,38 @@ export function CommunityAssistantTab() {
 
   return (
     <div className="space-y-3.5">
+      {/* Inner 2-Tab Switcher: 飼主經驗庫 & AI 趨勢 | 外部社團目錄 */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#EFE3D4] bg-[#FBF2E6] p-1">
+        <button
+          type="button"
+          onClick={() => setInnerTab("experience")}
+          className={`flex items-center justify-center gap-1 rounded-xl py-2 text-xs font-bold transition ${
+            innerTab === "experience"
+              ? "bg-[#497B80] text-white shadow-xs"
+              : "text-[#5F7B7F] hover:bg-white/70"
+          }`}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>飼主經驗庫 & 趨勢</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setInnerTab("groups")}
+          className={`flex items-center justify-center gap-1 rounded-xl py-2 text-xs font-bold transition ${
+            innerTab === "groups"
+              ? "bg-[#497B60] text-white shadow-xs"
+              : "text-[#3B614C] hover:bg-white/70"
+          }`}
+        >
+          <Users className="h-3.5 w-3.5" />
+          <span>外部社團目錄</span>
+        </button>
+      </div>
+
+      {innerTab === "experience" ? (
+        <OwnerExperienceHub />
+      ) : (
+      <>
       {/* Top Favorite Communities Section */}
       <section className="rounded-3xl border border-[#F0D9B5] bg-[#FFF8EB] p-3.5 shadow-xs">
         <h2 className="mb-2 flex items-center gap-1.5 text-sm font-bold text-[#6E4924]">
@@ -735,6 +769,8 @@ export function CommunityAssistantTab() {
             </div>
           </form>
         </div>
+      )}
+      </>
       )}
     </div>
   );
