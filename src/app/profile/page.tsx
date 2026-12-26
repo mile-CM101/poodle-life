@@ -30,6 +30,7 @@ import { PoodleAvatar } from "@/components/PoodleAvatar";
 import { UserFeedbackSection } from "@/components/UserFeedbackSection";
 import { useAppState } from "@/context/AppContext";
 import { APP_VERSION_LABEL } from "@/lib/appVersion";
+import { getLocalDateYmd } from "@/lib/dateUtils";
 import { APP_THEMES } from "@/lib/themes";
 import { PoodleBreed } from "@/types/poodle";
 
@@ -193,12 +194,24 @@ export default function ProfilePage() {
   const handleCreatePet = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
+    const trimmedAge = newAge.trim();
+    const trimmedWeight = newWeight.trim();
+    const parsedAge = Number(trimmedAge);
+    const parsedWeight = Number(trimmedWeight);
     upsertPet({
       id: `pet-${Date.now()}`,
       name: newName.trim(),
       breed: newBreed,
-      ageYears: Math.max(0.2, Number(newAge) || 2),
-      weightKg: Math.max(0.5, Number(newWeight) || 2.5),
+      ageYears:
+        trimmedAge !== "" && Number.isFinite(parsedAge) && parsedAge > 0
+          ? Math.max(0.1, parsedAge)
+          : 2,
+      weightKg:
+        trimmedWeight !== "" &&
+        Number.isFinite(parsedWeight) &&
+        parsedWeight > 0
+          ? Math.max(0.5, parsedWeight)
+          : 2.5,
       neutered: true,
       allergies: newAllergies.trim(),
     });
@@ -214,7 +227,7 @@ export default function ProfilePage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `poodle-life-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `poodle-life-backup-${getLocalDateYmd()}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -779,8 +792,8 @@ export default function ProfilePage() {
                   </label>
                   <input
                     type="number"
-                    step="0.5"
-                    min="0.2"
+                    step="0.1"
+                    min="0.1"
                     value={newAge}
                     onChange={(e) => setNewAge(e.target.value)}
                     className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"

@@ -1,0 +1,690 @@
+{
+  "activePetId": "pet-pudding",
+  "userName": "奶茶媽",
+  "pets": [
+    {
+      "id": "pet-pudding",
+      "name": "布丁",
+      "breed": "玩具貴賓",
+      "ageYears": 4,
+      "weightKg": 3.1,
+      "neutered": true,
+      "allergies": "對雞肉與穀類敏感，偏好低敏魚肉配方",
+      "cameraIconConfig": {
+        "animalType": "poodle",
+        "furColor": "#D99B66",
+        "earColor": "#B0703C",
+        "muzzleColor": "#F6DEC2",
+        "accessory": "ribbon",
+        "cameraColor": "#F28B82",
+        "label": "拍布丁"
+      }
+    },
+    {
+      "id": "pet-milktea",
+      "name": "奶茶",
+      "breed": "迷你貴賓",
+      "ageYears": 6,
+      "weightKg": 4.6,
+      "neutered": true,
+      "allergies": "偶爾腸胃敏感，換糧需拉長至 10 天",
+      "cameraIconConfig": {
+        "animalType": "poodle",
+        "furColor": "#E8C39E",
+        "earColor": "#C6956B",
+        "muzzleColor": "#FAF0E2",
+        "accessory": "scarf",
+        "cameraColor": "#78B8B0",
+        "label": "拍奶茶"
+      }
+    },
+    {
+      "id": "pet-mochi",
+      "name": "麻糬",
+      "breed": "茶杯貴賓",
+      "ageYears": 11,
+      "weightKg": 1.9,
+      "neutered": true,
+      "allergies": "高齡需低鈉護心配方，避免過硬潔牙骨",
+      "cameraIconConfig": {
+        "animalType": "poodle",
+        "furColor": "#F4F1EC",
+        "earColor": "#DDD6CC",
+        "muzzleColor": "#FFFFFF",
+        "accessory": "crown",
+        "cameraColor": "#9A8CE2",
+        "label": "拍麻糬"
+      }
+    }
+  ],
+  "reminders": [
+    {
+      "id": "rem-d1",
+      "petId": "pet-pudding",
+      "title": "晚餐後益生菌半包",
+      "category": "用藥",
+      "dueText": "今晚 20:00 拌入溫水",
+      "dueDate": "2026-12-26",
+      "time": "20:00",
+      "scope": "me",
+      "completed": false
+    },
+    {
+      "id": "rem-d2",
+      "petId": "pet-pudding",
+      "title": "幸福動物醫院牙科複診",
+      "category": "回診",
+      "dueText": "確認牙齦發炎恢復與洗牙評估",
+      "dueDate": "2026-12-30",
+      "time": "10:30",
+      "scope": "me",
+      "completed": false
+    },
+    {
+      "id": "rem-d3",
+      "petId": "pet-pudding",
+      "title": "大安區美容修剪貴賓腳",
+      "category": "美容",
+      "dueText": "剪腳底毛、清耳道、修眼周",
+      "dueDate": "2027-01-03",
+      "time": "14:00",
+      "scope": "me",
+      "completed": false
+    },
+    {
+      "id": "rem-d4",
+      "petId": "pet-pudding",
+      "title": "早晚換新鮮飲水並記錄食慾",
+      "category": "其他",
+      "dueText": "家人誰先回家誰協助確認水量",
+      "dueDate": "2026-12-26",
+      "time": "08:30",
+      "scope": "all",
+      "completed": true
+    },
+    {
+      "id": "rem-d5",
+      "petId": "pet-pudding",
+      "title": "週末全家去大安森林公園散步",
+      "category": "其他",
+      "dueText": "記得帶牽繩、隨行水壺與防蚊噴霧",
+      "dueDate": "2026-12-27",
+      "time": "16:00",
+      "scope": "all",
+      "completed": false
+    },
+    {
+      "id": "rem-d6",
+      "petId": "pet-milktea",
+      "title": "奶茶每週耳道清潔",
+      "category": "美容",
+      "dueText": "使用溫和潔耳液棉球輕拭外耳",
+      "dueDate": "2026-12-28",
+      "time": "19:30",
+      "scope": "all",
+      "completed": false
+    },
+    {
+      "id": "rem-d7",
+      "petId": "pet-mochi",
+      "title": "麻糬早晚心臟保健藥",
+      "category": "用藥",
+      "dueText": "飯後半顆，觀察呼吸次數",
+      "dueDate": "2026-12-26",
+      "time": "09:00",
+      "scope": "me",
+      "completed": true
+    }
+  ],
+  "records": [
+    {
+      "id": "rec-d1",
+      "petId": "pet-pudding",
+      "date": "2026/12/18",
+      "title": "年度綜合健檢",
+      "category": "健檢",
+      "hospital": "幸福動物醫院",
+      "diagnosis": "精神與心肺正常，體重 3.1 kg，血檢肝腎數值穩定",
+      "medication": "無",
+      "nextFollowUp": "2027/12（年度健檢）",
+      "notes": "建議維持每週刷牙 4 次並控制高熱量零食。"
+    },
+    {
+      "id": "rec-d2",
+      "petId": "pet-pudding",
+      "date": "2026/11/04",
+      "title": "軟便與胃腸道追蹤",
+      "category": "胃腸道",
+      "hospital": "大安愛心動物醫院",
+      "diagnosis": "換糧過快引起輕微腸胃炎",
+      "medication": "腸胃益生菌（14 天）",
+      "nextFollowUp": "2026/12/30",
+      "notes": "改回低敏魚肉配方，溫水泡軟少量多餐。"
+    },
+    {
+      "id": "rec-d3",
+      "petId": "pet-pudding",
+      "date": "2026/09/15",
+      "title": "牙結石與洗牙評估",
+      "category": "牙科",
+      "hospital": "樂活動物醫院",
+      "diagnosis": "上排臼齒輕中度牙結石、輕度牙齦紅腫",
+      "medication": "口腔護理凝膠（每日一次）",
+      "nextFollowUp": "2026/12/30 複檢評估洗牙",
+      "notes": "建議搭配軟毛指套與酵素牙膏。"
+    },
+    {
+      "id": "rec-d4",
+      "petId": "pet-pudding",
+      "date": "2026/07/22",
+      "title": "後腳膝關節觸診",
+      "category": "骨科",
+      "hospital": "幸福動物醫院",
+      "diagnosis": "右側膝蓋骨脫位第 1 級（穩定觀察）",
+      "medication": "葡萄糖胺關節保養粉",
+      "nextFollowUp": "2027/01 追蹤",
+      "notes": "居家鋪設防滑地墊，避免上下高沙發。"
+    },
+    {
+      "id": "rec-d5",
+      "petId": "pet-pudding",
+      "date": "2026/05/10",
+      "title": "梅雨季皮膚搔癢",
+      "category": "皮膚",
+      "hospital": "信義24H動物醫療中心",
+      "diagnosis": "潮濕引起的輕微趾間炎",
+      "medication": "外用抗菌噴劑（7 天）",
+      "nextFollowUp": "痊癒免回診",
+      "notes": "外出後務必徹底擦乾腳底毛。"
+    },
+    {
+      "id": "rec-d6",
+      "petId": "pet-mochi",
+      "date": "2026/12/08",
+      "title": "高齡心臟超音波追蹤",
+      "category": "其他",
+      "hospital": "信義24H動物醫療中心",
+      "diagnosis": "二尖瓣退化早期，目前無肺積水",
+      "medication": "低劑量護心處方",
+      "nextFollowUp": "2027/03 追蹤",
+      "notes": "每日記錄睡眠時每分鐘呼吸次數。"
+    }
+  ],
+  "assessments": [
+    {
+      "id": "asm-d1",
+      "petId": "pet-pudding",
+      "createdAt": "21:15",
+      "userInput": "今天散步回來右後腳偶爾抬一下，精神還不錯但比較不想跳上沙發。",
+      "intro": "已根據您描述的症狀，提供就醫前觀察與照護建議（非醫療診斷）。",
+      "possibleChecks": [
+        "觀察右後腳落地是否持續跛行或出現兔跳步態",
+        "輕摸腳墊與趾間確認是否有異物、紅腫或傷口",
+        "檢查膝關節觸碰時是否出現閃躲或低鳴"
+      ],
+      "redFlags": [
+        "完全無法著地、持續哀鳴或明顯關節腫脹",
+        "伴隨發抖、食慾完全喪失或精神明顯低落",
+        "超過 24 小時未見改善"
+      ],
+      "vetPrepChecklist": [
+        {
+          "id": "vp-1",
+          "text": "錄下 10–15 秒散步步態短影片",
+          "checked": true
+        },
+        {
+          "id": "vp-2",
+          "text": "記錄開始抬腳的時間與活動量",
+          "checked": false
+        },
+        {
+          "id": "vp-3",
+          "text": "攜帶最近一次骨科觸診紀錄",
+          "checked": false
+        }
+      ],
+      "urgentBanner": "若出現持續無法著地或劇烈疼痛反應，請盡快至動物醫院檢查。",
+      "statusTag": "關節觀察",
+      "isDemo": false
+    },
+    {
+      "id": "asm-d2",
+      "petId": "pet-pudding",
+      "createdAt": "09:40",
+      "userInput": "（純照片狀態紀錄：耳後微紅觀察）",
+      "intro": "已儲存為狀態追蹤照片紀錄，方便後續比對皮膚變化。",
+      "possibleChecks": [
+        "對比 24 小時前後紅腫範圍變化"
+      ],
+      "redFlags": [
+        "出現滲液、異味、抓破流血時請儘速就醫"
+      ],
+      "vetPrepChecklist": [
+        {
+          "id": "vp-4",
+          "text": "就診時展示連續幾天的照片對比",
+          "checked": false
+        }
+      ],
+      "urgentBanner": "純照片紀錄僅供日常追蹤，如有惡化請儘速就醫。",
+      "statusTag": "皮膚觀察",
+      "photoCapturedAt": "2026/12/25 09:40",
+      "photoOnlyRecord": true
+    }
+  ],
+  "weeklyTasks": [
+    {
+      "id": "wt-1",
+      "petId": "pet-pudding",
+      "label": "刷牙（每週至少 3–4 次，重點刷上排臼齒）",
+      "completed": true
+    },
+    {
+      "id": "wt-2",
+      "petId": "pet-pudding",
+      "label": "梳毛（預防耳後與腋下打結）",
+      "completed": true
+    },
+    {
+      "id": "wt-3",
+      "petId": "pet-pudding",
+      "label": "散步（每日 25–40 分鐘）",
+      "completed": true
+    },
+    {
+      "id": "wt-4",
+      "petId": "pet-pudding",
+      "label": "關節保養粉與益生菌補充",
+      "completed": false
+    },
+    {
+      "id": "wt-5",
+      "petId": "pet-pudding",
+      "label": "飲水與排便形態確認",
+      "completed": false
+    },
+    {
+      "id": "wt-6",
+      "petId": "pet-milktea",
+      "label": "奶茶耳道檢查與淚溝擦拭",
+      "completed": false
+    },
+    {
+      "id": "wt-7",
+      "petId": "pet-mochi",
+      "label": "麻糬睡眠呼吸次數紀錄",
+      "completed": true
+    }
+  ],
+  "advanceCareNotes": [
+    {
+      "petId": "pet-pudding",
+      "updatedAt": "2026/12/18",
+      "medicalPreference": "優先維持舒適與減輕疼痛，任何重大侵入性處置前皆希望與家庭成員共同評估生活品質分數。",
+      "comfortCarePlan": "家裡全區鋪設防滑地墊、低矮軟墊睡窩，維持安靜穩定的陪伴環境。",
+      "emergencyHospital": "信義24H動物醫療中心（02-2700-1234）",
+      "loveLetter": "謝謝布丁每天在門口搖尾巴迎接我們，我們會一直溫柔守護妳的健康與快樂。"
+    },
+    {
+      "petId": "pet-mochi",
+      "updatedAt": "2026/12/20",
+      "medicalPreference": "以安寧舒適、順暢呼吸與進食愉快為最高原則，避免無助生活品質的過度急救。",
+      "comfortCarePlan": "準備溫熱小被窩、將食物與飲水架高至舒適高度，並保留熟悉味道的安撫玩偶。",
+      "emergencyHospital": "信義24H動物醫療中心（24H 急診聯繫備案）",
+      "loveLetter": "親愛的麻糬，謝謝妳陪伴我們走過 11 個春夏秋冬，每一天都因為有妳而更溫暖。"
+    }
+  ],
+  "qualityCheckIns": [
+    {
+      "id": "qc-d1",
+      "petId": "pet-pudding",
+      "date": "2026/11/28",
+      "appetite": 4,
+      "energy": 4,
+      "comfort": 4,
+      "mobility": 4,
+      "happiness": 5,
+      "note": "剛換回魚肉配方，便便逐漸成形。"
+    },
+    {
+      "id": "qc-d2",
+      "petId": "pet-pudding",
+      "date": "2026/12/08",
+      "appetite": 5,
+      "energy": 4,
+      "comfort": 5,
+      "mobility": 4,
+      "happiness": 5,
+      "note": "食慾穩定，晚上很愛玩拉扯繩。"
+    },
+    {
+      "id": "qc-d3",
+      "petId": "pet-pudding",
+      "date": "2026/12/18",
+      "appetite": 5,
+      "energy": 5,
+      "comfort": 5,
+      "mobility": 5,
+      "happiness": 5,
+      "note": "年度健檢過關，散步精神非常好！"
+    },
+    {
+      "id": "qc-d4",
+      "petId": "pet-mochi",
+      "date": "2026/12/19",
+      "appetite": 4,
+      "energy": 3,
+      "comfort": 4,
+      "mobility": 3,
+      "happiness": 4,
+      "note": "午睡時間增加，但看到零食依然很開心。"
+    }
+  ],
+  "favoriteVets": [
+    {
+      "id": "vet-fav-1",
+      "name": "幸福動物醫院",
+      "address": "台北市大安區信義路三段 128 號",
+      "phone": "02-2701-5678",
+      "openingHours": "週一至週六 09:30–21:00",
+      "lat": 25.0338,
+      "lng": 121.5396,
+      "is24h": false,
+      "petTypes": [
+        "犬",
+        "貓"
+      ],
+      "googleRating": "4.7",
+      "mapsUrl": "https://maps.google.com/?q=25.0338,121.5396",
+      "savedAt": "2026/11/12"
+    },
+    {
+      "id": "vet-fav-2",
+      "name": "信義24H動物醫療中心",
+      "address": "台北市信義區基隆路一段 200 號",
+      "phone": "02-2700-1234",
+      "openingHours": "24 小時營業（急診全年無休）",
+      "lat": 25.0419,
+      "lng": 121.5645,
+      "is24h": true,
+      "petTypes": [
+        "犬",
+        "貓",
+        "特寵"
+      ],
+      "googleRating": "4.6",
+      "mapsUrl": "https://maps.google.com/?q=25.0419,121.5645",
+      "savedAt": "2026/12/01"
+    }
+  ],
+  "expenses": [
+    {
+      "id": "exp-d1",
+      "petId": "pet-pudding",
+      "date": "2026/12/18",
+      "category": "看診",
+      "merchant": "幸福動物醫院",
+      "amount": 2250,
+      "items": [
+        {
+          "id": "ei-d1",
+          "name": "掛號與理學檢查",
+          "amount": 350
+        },
+        {
+          "id": "ei-d2",
+          "name": "年度基礎血檢",
+          "amount": 1450
+        },
+        {
+          "id": "ei-d3",
+          "name": "口腔護理凝膠",
+          "amount": 450
+        }
+      ],
+      "notes": "年度健檢與血檢項目"
+    },
+    {
+      "id": "exp-d2",
+      "petId": "pet-pudding",
+      "date": "2026/12/12",
+      "category": "飼料",
+      "merchant": "毛孩好物寵物店",
+      "amount": 1380,
+      "items": [
+        {
+          "id": "ei-d4",
+          "name": "低敏鮭魚小型犬糧 2kg",
+          "amount": 1080
+        },
+        {
+          "id": "ei-d5",
+          "name": "冷凍乾燥鱈魚小丁",
+          "amount": 300
+        }
+      ],
+      "notes": "月度補貨"
+    },
+    {
+      "id": "exp-d3",
+      "petId": "pet-pudding",
+      "date": "2026/12/05",
+      "category": "美容",
+      "merchant": "暖暖貴賓沙龍",
+      "amount": 1100,
+      "items": [
+        {
+          "id": "ei-d6",
+          "name": "泰迪造型大修",
+          "amount": 900
+        },
+        {
+          "id": "ei-d7",
+          "name": "碳酸泉SPA保養",
+          "amount": 200
+        }
+      ],
+      "notes": "修剪貴賓腳與淚溝"
+    },
+    {
+      "id": "exp-d4",
+      "petId": "pet-pudding",
+      "date": "2026/12/01",
+      "category": "保險",
+      "merchant": "安心寵物綜合險",
+      "amount": 450,
+      "items": [
+        {
+          "id": "ei-d8",
+          "name": "年度醫療保障月攤提",
+          "amount": 450
+        }
+      ],
+      "notes": "門診與手術理賠方案"
+    },
+    {
+      "id": "exp-d5",
+      "petId": "pet-pudding",
+      "date": "2026/11/22",
+      "category": "零食",
+      "merchant": "汪喵小舖",
+      "amount": 390,
+      "items": [
+        {
+          "id": "ei-d9",
+          "name": "低卡地瓜潔牙棒",
+          "amount": 190
+        },
+        {
+          "id": "ei-d10",
+          "name": "藍莓優格訓練餅",
+          "amount": 200
+        }
+      ],
+      "notes": "刷牙獎勵零食"
+    },
+    {
+      "id": "exp-d6",
+      "petId": "pet-pudding",
+      "date": "2026/11/16",
+      "category": "用品",
+      "merchant": "好睡寵物生活館",
+      "amount": 1290,
+      "items": [
+        {
+          "id": "ei-d11",
+          "name": "防滑巧拼地墊 12 片",
+          "amount": 890
+        },
+        {
+          "id": "ei-d12",
+          "name": "超軟指套牙刷 2 入",
+          "amount": 400
+        }
+      ],
+      "notes": "膝關節居家防護"
+    },
+    {
+      "id": "exp-d7",
+      "petId": "pet-pudding",
+      "date": "2026/11/08",
+      "category": "住宿相關",
+      "merchant": "小島寵物旅館",
+      "amount": 1800,
+      "items": [
+        {
+          "id": "ei-d13",
+          "name": "獨立包廂住宿 1 晚",
+          "amount": 1500
+        },
+        {
+          "id": "ei-d14",
+          "name": "一對一散步陪玩",
+          "amount": 300
+        }
+      ],
+      "notes": "附住宿交代單，適應良好"
+    },
+    {
+      "id": "exp-d8",
+      "petId": "pet-mochi",
+      "date": "2026/12/08",
+      "category": "其他",
+      "merchant": "信義24H動物醫療中心",
+      "amount": 620,
+      "items": [
+        {
+          "id": "ei-d15",
+          "name": "計程車寵物友善接送",
+          "amount": 320
+        },
+        {
+          "id": "ei-d16",
+          "name": "藥盒與餵藥針筒",
+          "amount": 300
+        }
+      ],
+      "notes": "回診交通與輔具"
+    }
+  ],
+  "favoriteCommunities": [
+    {
+      "id": "comm-1",
+      "name": "台灣貴賓犬日常照護交流社",
+      "platform": "Facebook",
+      "badge": "高互動",
+      "description": "分享貴賓梳毛、淚溝保養、低敏飼料與動物醫院心得。",
+      "tags": [
+        "貴賓犬",
+        "飲食",
+        "美容"
+      ],
+      "url": "https://www.facebook.com/"
+    },
+    {
+      "id": "comm-2",
+      "name": "小型犬關節與高齡照護群",
+      "platform": "LINE 社群",
+      "badge": "熟齡友善",
+      "description": "討論高齡毛孩生活品質紀錄、防滑居家佈置與安寧照護。",
+      "tags": [
+        "熟齡",
+        "關節",
+        "安寧"
+      ],
+      "url": "https://line.me/"
+    }
+  ],
+  "dietRecords": [
+    {
+      "id": "diet-d1",
+      "petId": "pet-pudding",
+      "date": "2026/12/26",
+      "time": "08:00",
+      "mealType": "早餐",
+      "foodName": "低敏鮭魚小型犬糧",
+      "brand": "毛孩天然糧",
+      "grams": 35,
+      "kcal": 122,
+      "source": "qrcode",
+      "rawTag": "{\"foodName\":\"低敏鮭魚小型犬糧\",\"brand\":\"毛孩天然糧\",\"grams\":35,\"kcal\":122,\"mealType\":\"早餐\"}",
+      "notes": "溫水泡軟 5 分鐘，秒殺吃光"
+    },
+    {
+      "id": "diet-d2",
+      "petId": "pet-pudding",
+      "date": "2026/12/26",
+      "time": "12:30",
+      "mealType": "午餐",
+      "foodName": "南瓜嫩魚鮮食餐包",
+      "brand": "汪喵星球",
+      "grams": 45,
+      "kcal": 68,
+      "source": "manual",
+      "notes": "適口性極佳，無軟便"
+    },
+    {
+      "id": "diet-d3",
+      "petId": "pet-pudding",
+      "date": "2026/12/26",
+      "time": "15:15",
+      "mealType": "點心",
+      "foodName": "冷凍乾燥鱈魚小丁",
+      "brand": "毛孩好物",
+      "grams": 8,
+      "kcal": 28,
+      "source": "nfc",
+      "rawTag": "冷凍乾燥鱈魚小丁|8|28|毛孩好物",
+      "notes": "散步與刷牙獎勵"
+    },
+    {
+      "id": "diet-d4",
+      "petId": "pet-pudding",
+      "date": "2026/12/26",
+      "time": "18:30",
+      "mealType": "晚餐",
+      "foodName": "低敏鮭魚小型犬糧",
+      "brand": "毛孩天然糧",
+      "grams": 35,
+      "kcal": 122,
+      "source": "qrcode",
+      "rawTag": "{\"foodName\":\"低敏鮭魚小型犬糧\",\"brand\":\"毛孩天然糧\",\"grams\":35,\"kcal\":122,\"mealType\":\"晚餐\"}",
+      "notes": "拌入少量溫水"
+    },
+    {
+      "id": "diet-d5",
+      "petId": "pet-pudding",
+      "date": "2026/12/26",
+      "time": "20:00",
+      "mealType": "保健品",
+      "foodName": "腸胃益生菌（半包）",
+      "brand": "寵樂健",
+      "grams": 2,
+      "kcal": 5,
+      "source": "nfc",
+      "rawTag": "{\"foodName\":\"腸胃益生菌（半包）\",\"brand\":\"寵樂健\",\"grams\":2,\"kcal\":5,\"mealType\":\"保健品\"}",
+      "notes": "餐後直接舔食補充"
+    }
+  ]
+}

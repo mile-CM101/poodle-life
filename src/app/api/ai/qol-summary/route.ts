@@ -161,7 +161,7 @@ export async function POST(request: Request) {
       model: QOL_MODEL,
       store: false,
       system_instruction:
-        "你是『一生陪牠』的溫柔高齡與預立照護整理助手。請整合毛孩生活品質趨勢、近期病歷與飼主意願，用繁體中文產出溫暖且客觀的趨勢分析、需留意下降的指標、與獸醫討論重點，以及一份可直接複製帶去診間的『預立照護討論摘要』。",
+        "你是『一生陪牠』的溫柔高齡與預立照護整理助手。請整合毛孩生活品質趨勢、近期病歷與飼主意願，用繁體中文產出溫暖且客觀的趨勢分析、需留意下降的指標、與獸醫討論重點，以及一份可直接複製帶去診間的『預立照護討論摘要』。重要規則：當分數穩定優良、沒有任何明顯下降或偏低（≤2分）的指標、或紀錄不足無法判斷下滑趨勢時，decliningDimensions 必須回傳空陣列 []，絕對不要在陣列中放入「無明顯下降」、「均維持穩定」、「暫無」等描述性文字。",
       input: `毛孩：${pet.name}（${pet.breed}、${pet.ageYears} 歲、${pet.weightKg} kg）\n\n生活品質紀錄：\n${qolText}\n\n近期病歷：\n${recText}\n\n飼主預立照護意願：\n醫療偏好：${advanceCareNote?.medicalPreference || "未填"}\n舒緩計畫：${advanceCareNote?.comfortCarePlan || "未填"}\n緊急醫院：${advanceCareNote?.emergencyHospital || "未填"}\n\n請輸出 JSON。`,
       response_format: {
         type: "text",
@@ -170,7 +170,12 @@ export async function POST(request: Request) {
           type: "object",
           properties: {
             trendSummary: { type: "string" },
-            decliningDimensions: { type: "array", items: { type: "string" } },
+            decliningDimensions: {
+              type: "array",
+              items: { type: "string" },
+              description:
+                "僅列出確實下降或偏低（≤2分）的指標；若分數穩定優良、無下滑或紀錄不足，必須回傳空陣列 []。",
+            },
             vetDiscussionPoints: { type: "array", items: { type: "string" } },
             advanceCareBrief: { type: "string" },
           },
@@ -191,9 +196,16 @@ export async function POST(request: Request) {
       advanceCareBrief: string;
     }>(interaction.output_text);
 
+    const nonDeclinePattern = /無明顯|穩定優良|均維持|暫無|無下滑|尚無/;
+    const filteredDeclining = Array.isArray(parsed.decliningDimensions)
+      ? parsed.decliningDimensions
+          .map((d) => String(d).trim())
+          .filter((d) => d.length > 0 && !nonDeclinePattern.test(d))
+      : [];
+
     return NextResponse.json({
       trendSummary: parsed.trendSummary,
-      decliningDimensions: parsed.decliningDimensions ?? [],
+      decliningDimensions: filteredDeclining,
       vetDiscussionPoints: parsed.vetDiscussionPoints?.slice(0, 5) ?? [],
       advanceCareBrief: parsed.advanceCareBrief,
       source: "ai",

@@ -31,19 +31,19 @@ const ROUTE_MAP: Record<
 > = {
   receipt: {
     targetPath: "/records?tab=expenses",
-    targetLabel: "前往「紀錄 → 支出」記帳 OCR",
+    targetLabel: "前往「紀錄 → 支出紀錄」記帳 OCR",
     secondaryPath: "/records?tab=health",
-    secondaryLabel: "也去看看「健康病歷」",
+    secondaryLabel: "也去看看「健康紀錄」",
   },
   medical_record: {
     targetPath: "/records?tab=health",
-    targetLabel: "前往「紀錄 → 健康病歷」整理",
+    targetLabel: "前往「紀錄 → 健康紀錄」整理",
     secondaryPath: "/records?tab=expenses",
-    secondaryLabel: "若含金額可前往「支出」",
+    secondaryLabel: "若含金額可前往「支出紀錄」",
   },
   symptom: {
     targetPath: "/assistant?mode=symptom",
-    targetLabel: "前往「AI 症狀助手」評估",
+    targetLabel: "前往「一察護牠」評估",
     secondaryPath: "/vets",
     secondaryLabel: "查看「就近獸醫院」",
   },
@@ -51,13 +51,13 @@ const ROUTE_MAP: Record<
     targetPath: "/",
     targetLabel: "回到「首頁」查看毛孩檔案",
     secondaryPath: "/assistant?mode=community",
-    secondaryLabel: "逛逛「社群助手」分享",
+    secondaryLabel: "逛逛「經驗社群」分享",
   },
   pet_supply: {
     targetPath: "/assistant?mode=care",
     targetLabel: "前往「照護助手 / 補貨助手」",
     secondaryPath: "/records?tab=expenses",
-    secondaryLabel: "前往「支出」記錄花費",
+    secondaryLabel: "前往「支出紀錄」記錄花費",
   },
 };
 
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "尚未設定 Gemini API Key。你仍可直接使用下方的「快速手動指定用途」按鈕跳轉，或到「我的」頁面設定 Key 開啟自動辨識。",
+            "尚未設定 Gemini API Key。你仍可直接使用下方的「快速手動指定用途」按鈕跳轉，或到「我的設定」頁面設定 Key 開啟自動辨識。",
         },
         { status: 400 }
       );

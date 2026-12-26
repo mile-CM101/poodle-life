@@ -33,7 +33,6 @@ import {
   DietScannerModal,
   ScannedDietPayload,
 } from "@/components/DietScannerModal";
-import { HeaderReminderButton } from "@/components/HeaderReminderButton";
 import { useAppState } from "@/context/AppContext";
 import { getLifeStageInfo } from "@/lib/careCalc";
 import {
@@ -111,6 +110,40 @@ function makeLineId() {
   return `li-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+function getLocalDateYmd(d: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function getLocalDateSlash(d: Date = new Date()): string {
+  return getLocalDateYmd(d).replaceAll("-", "/");
+}
+
+function getLocalMonthSlash(d: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}`;
+}
+
+function normalizeDateSlash(raw: string): string {
+  return raw.trim().replaceAll("-", "/").slice(0, 10);
+}
+
+function isValidDateSlash(raw: string): boolean {
+  const normalized = raw.trim().replaceAll("-", "/");
+  const match = normalized.match(/^(\d{4})\/(\d{2})\/(\d{2})$/);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const dt = new Date(year, month - 1, day);
+  return (
+    dt.getFullYear() === year &&
+    dt.getMonth() === month - 1 &&
+    dt.getDate() === day
+  );
+}
+
 function RecordsContent() {
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab");
@@ -152,9 +185,7 @@ function RecordsContent() {
   );
   const [showDietModal, setShowDietModal] = useState(false);
   const [editingDietId, setEditingDietId] = useState<string | null>(null);
-  const [dietDate, setDietDate] = useState(
-    new Date().toISOString().slice(0, 10).replaceAll("-", "/")
-  );
+  const [dietDate, setDietDate] = useState(() => getLocalDateSlash());
   const [dietTime, setDietTime] = useState("08:00");
   const [dietMealType, setDietMealType] = useState<MealType>("早餐");
   const [dietFoodName, setDietFoodName] = useState("");
@@ -173,9 +204,11 @@ function RecordsContent() {
       );
   }, [state.dietRecords, activePet.id]);
 
-  const todayDietSlash = new Date().toISOString().slice(0, 10).replaceAll("-", "/");
+  const todayDietSlash = getLocalDateSlash();
   const todayDietTotals = useMemo(() => {
-    const todays = petDietRecords.filter((d) => d.date === todayDietSlash);
+    const todays = petDietRecords.filter(
+      (d) => normalizeDateSlash(d.date) === todayDietSlash
+    );
     return {
       kcal: todays.reduce((acc, d) => acc + (Number(d.kcal) || 0), 0),
       grams: todays.reduce((acc, d) => acc + (Number(d.grams) || 0), 0),
@@ -183,10 +216,50 @@ function RecordsContent() {
     };
   }, [petDietRecords, todayDietSlash]);
 
+  const kcalTarget = useMemo(() => {
+    const m = lifeStage.kcalRange.match(/(\d+)\s*[–-]\s*(\d+)/);
+    if (!m) return { min: 0, max: 0 };
+    return { min: Number(m[1]), max: Number(m[2]) };
+  }, [lifeStage.kcalRange]);
+
+  const kcalPct =
+    kcalTarget.max > 0
+      ? Math.min(
+          100,
+          Math.max(0, Math.round((todayDietTotals.kcal / kcalTarget.max) * 100))
+        )
+      : 0;
+  const kcalStatus =
+    kcalTarget.max <= 0
+      ? "under"
+      : todayDietTotals.kcal > kcalTarget.max
+        ? "over"
+        : todayDietTotals.kcal >= kcalTarget.min
+          ? "target"
+          : "under";
+  const kcalBarColor =
+    kcalStatus === "over"
+      ? "bg-[#C95C42]"
+      : kcalStatus === "target"
+        ? "bg-[#497B60]"
+        : "bg-[#D9964E]";
+  const kcalTextColor =
+    kcalStatus === "over"
+      ? "text-[#B43C31]"
+      : kcalStatus === "target"
+        ? "text-[#2E5341]"
+        : "text-[#9A633A]";
+  const kcalStatusLabel =
+    kcalStatus === "over"
+      ? "已超過建議上限"
+      : kcalStatus === "target"
+        ? "符合建議區間"
+        : "尚未達建議下限";
+
   const openBlankDiet = () => {
     const now = new Date();
     setEditingDietId(null);
-    setDietDate(now.toISOString().slice(0, 10).replaceAll("-", "/"));
+    setDietDate(getLocalDateSlash(now));
     setDietTime(
       `${String(now.getHours()).padStart(2, "0")}:${String(
         now.getMinutes()
@@ -210,8 +283,8 @@ function RecordsContent() {
     setDietMealType(d.mealType);
     setDietFoodName(d.foodName);
     setDietBrand(d.brand || "");
-    setDietGrams(d.grams ? String(d.grams) : "");
-    setDietKcal(d.kcal ? String(d.kcal) : "");
+    setDietGrams(d.grams !== undefined && d.grams !== null ? String(d.grams) : "");
+    setDietKcal(d.kcal !== undefined && d.kcal !== null ? String(d.kcal) : "");
     setDietSource(d.source);
     setDietRawTag(d.rawTag || "");
     setDietNotes(d.notes || "");
@@ -222,7 +295,7 @@ function RecordsContent() {
     const now = new Date();
     setDietScanMode(null);
     setEditingDietId(null);
-    setDietDate(now.toISOString().slice(0, 10).replaceAll("-", "/"));
+    setDietDate(getLocalDateSlash(now));
     setDietTime(
       `${String(now.getHours()).padStart(2, "0")}:${String(
         now.getMinutes()
@@ -231,8 +304,16 @@ function RecordsContent() {
     setDietMealType(payload.mealType || "晚餐");
     setDietFoodName(payload.foodName);
     setDietBrand(payload.brand || "");
-    setDietGrams(payload.grams ? String(payload.grams) : "");
-    setDietKcal(payload.kcal ? String(payload.kcal) : "");
+    setDietGrams(
+      payload.grams !== undefined && payload.grams !== null
+        ? String(payload.grams)
+        : ""
+    );
+    setDietKcal(
+      payload.kcal !== undefined && payload.kcal !== null
+        ? String(payload.kcal)
+        : ""
+    );
     setDietSource(payload.source);
     setDietRawTag(payload.rawTag);
     setDietNotes(payload.notes || "");
@@ -243,15 +324,21 @@ function RecordsContent() {
     e.preventDefault();
     if (!dietFoodName.trim()) return;
     const payload: Omit<DietRecord, "id" | "petId"> = {
-      date:
-        dietDate.trim() ||
-        new Date().toISOString().slice(0, 10).replaceAll("-", "/"),
+      date: dietDate.trim()
+        ? dietDate.trim().replaceAll("-", "/")
+        : getLocalDateSlash(),
       time: dietTime.trim() || "08:00",
       mealType: dietMealType,
       foodName: dietFoodName.trim(),
       brand: dietBrand.trim() || undefined,
-      grams: dietGrams ? Math.max(0, Number(dietGrams) || 0) : undefined,
-      kcal: dietKcal ? Math.max(0, Number(dietKcal) || 0) : undefined,
+      grams:
+        dietGrams.trim() !== ""
+          ? Math.max(0, Number(dietGrams) || 0)
+          : undefined,
+      kcal:
+        dietKcal.trim() !== ""
+          ? Math.max(0, Number(dietKcal) || 0)
+          : undefined,
       source: dietSource,
       rawTag: dietRawTag.trim() || undefined,
       notes: dietNotes.trim() || undefined,
@@ -273,6 +360,7 @@ function RecordsContent() {
   const [showTextModal, setShowTextModal] = useState(false);
   const [rawText, setRawText] = useState("");
   const [showFormModal, setShowFormModal] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showSummaryModal, setShowSummaryModal] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
@@ -281,12 +369,7 @@ function RecordsContent() {
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
 
   const today = useMemo(() => new Date(), []);
-  const todayKey = useMemo(() => {
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(
-      today.getDate()
-    )}`;
-  }, [today]);
+  const todayKey = useMemo(() => getLocalDateYmd(today), [today]);
   const [calYear, setCalYear] = useState(today.getFullYear());
   const [calMonth, setCalMonth] = useState(today.getMonth());
   const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
@@ -335,8 +418,8 @@ function RecordsContent() {
     setSelectedDateKey(todayKey);
   };
 
-  const [formState, setFormState] = useState<Omit<HealthRecord, "id" | "petId">>({
-    date: new Date().toISOString().slice(0, 10).replaceAll("-", "/"),
+  const [formState, setFormState] = useState<Omit<HealthRecord, "id" | "petId">>(() => ({
+    date: getLocalDateSlash(),
     title: "",
     category: "健檢",
     hospital: "",
@@ -344,7 +427,7 @@ function RecordsContent() {
     medication: "無",
     nextFollowUp: "依醫囑追蹤",
     notes: "",
-  });
+  }));
 
   // --- Expenses state ---
   const expenseFileInputRef = useRef<HTMLInputElement>(null);
@@ -358,9 +441,7 @@ function RecordsContent() {
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
 
-  const [expDate, setExpDate] = useState(
-    new Date().toISOString().slice(0, 10).replaceAll("-", "/")
-  );
+  const [expDate, setExpDate] = useState(() => getLocalDateSlash());
   const [expCategory, setExpCategory] = useState<ExpenseCategory>("看診");
   const [expMerchant, setExpMerchant] = useState("");
   const [expAmount, setExpAmount] = useState("");
@@ -396,27 +477,35 @@ function RecordsContent() {
     );
   }, [allPetExpenses, expenseCategoryFilter]);
 
-  const currentMonthPrefix = new Date().toISOString().slice(0, 7).replace("-", "/");
+  const currentMonthPrefix = getLocalMonthSlash();
+
+  const currentMonthExpenses = useMemo(() => {
+    return allPetExpenses.filter((e) =>
+      normalizeDateSlash(e.date).startsWith(currentMonthPrefix)
+    );
+  }, [allPetExpenses, currentMonthPrefix]);
 
   const monthTotal = useMemo(() => {
-    return allPetExpenses
-      .filter((e) => e.date.startsWith(currentMonthPrefix))
-      .reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
-  }, [allPetExpenses, currentMonthPrefix]);
+    return currentMonthExpenses.reduce(
+      (acc, e) => acc + (Number(e.amount) || 0),
+      0
+    );
+  }, [currentMonthExpenses]);
 
   const categoryTotals = useMemo(() => {
     const map: Partial<Record<ExpenseCategory, number>> = {};
-    for (const e of allPetExpenses) {
+    for (const e of currentMonthExpenses) {
       map[e.category] = (map[e.category] ?? 0) + (Number(e.amount) || 0);
     }
     return map;
-  }, [allPetExpenses]);
+  }, [currentMonthExpenses]);
 
   // --- Health record handlers ---
   const openBlankForm = () => {
     setEditingId(null);
+    setFormError(null);
     setFormState({
-      date: new Date().toISOString().slice(0, 10).replaceAll("-", "/"),
+      date: getLocalDateSlash(),
       title: "",
       category: "健檢",
       hospital: "",
@@ -430,6 +519,7 @@ function RecordsContent() {
 
   const openEditForm = (record: HealthRecord) => {
     setEditingId(record.id);
+    setFormError(null);
     setFormState({
       date: record.date,
       title: record.title,
@@ -445,15 +535,30 @@ function RecordsContent() {
 
   const handleSaveRecord = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formState.title.trim()) return;
+    if (!formState.title.trim()) {
+      setFormError("請輸入就診標題。");
+      return;
+    }
+    const normalizedDate = formState.date.trim().replaceAll("-", "/");
+    if (!isValidDateSlash(normalizedDate)) {
+      setFormError("日期格式錯誤或無效，請輸入正確日期（例：2026/12/26）。");
+      return;
+    }
+    setFormError(null);
+    const nextRecord: Omit<HealthRecord, "id" | "petId"> = {
+      ...formState,
+      date: normalizedDate,
+      title: formState.title.trim(),
+      notes: formState.notes?.trim() || "",
+    };
     if (editingId) {
       updateHealthRecord({
-        ...formState,
+        ...nextRecord,
         id: editingId,
         petId: activePet.id,
       });
     } else {
-      const newId = addHealthRecord(formState);
+      const newId = addHealthRecord(nextRecord);
       setNewlyAddedIds((prev) => [newId, ...prev]);
     }
     setShowFormModal(false);
@@ -486,6 +591,7 @@ function RecordsContent() {
         throw new Error(data.error || "無法解析病歷內容");
       }
       setEditingId(null);
+      setFormError(null);
       setFormState({
         date: data.date,
         title: data.title,
@@ -524,7 +630,7 @@ function RecordsContent() {
   // --- Expense handlers ---
   const openBlankExpense = () => {
     setEditingExpenseId(null);
-    setExpDate(new Date().toISOString().slice(0, 10).replaceAll("-", "/"));
+    setExpDate(getLocalDateSlash());
     setExpCategory("看診");
     setExpMerchant("");
     setExpAmount("");
@@ -571,9 +677,7 @@ function RecordsContent() {
         throw new Error(data.error || "收據 OCR 辨識失敗");
       }
       setEditingExpenseId(null);
-      setExpDate(
-        data.date || new Date().toISOString().slice(0, 10).replaceAll("-", "/")
-      );
+      setExpDate(data.date || getLocalDateSlash());
       setExpCategory(data.category || "其他");
       setExpMerchant(data.merchant || "");
       setExpAmount(String(data.amount ?? 0));
@@ -646,16 +750,19 @@ function RecordsContent() {
       (acc, it) => acc + (Number(it.amount) || 0),
       0
     );
-    const parsedAmount = Number(expAmount);
+    const trimmedExpAmount = expAmount.trim();
+    const parsedAmount = Number(trimmedExpAmount);
     const finalAmount =
-      Number.isFinite(parsedAmount) && parsedAmount > 0
+      trimmedExpAmount !== "" &&
+      Number.isFinite(parsedAmount) &&
+      parsedAmount >= 0
         ? Math.round(parsedAmount)
         : itemsSum;
 
     const payload: Omit<ExpenseItem, "id" | "petId"> = {
-      date:
-        expDate.trim() ||
-        new Date().toISOString().slice(0, 10).replaceAll("-", "/"),
+      date: expDate.trim()
+        ? expDate.trim().replaceAll("-", "/")
+        : getLocalDateSlash(),
       category: expCategory,
       merchant: expMerchant.trim() || `${expCategory}支出`,
       amount: finalAmount,
@@ -677,14 +784,14 @@ function RecordsContent() {
 
   const summaryPlainText = useMemo(() => {
     const header = `【Poodle Life 就診摘要】\n毛孩：${activePet.name}（${activePet.breed} / ${activePet.ageYears} 歲 / ${activePet.weightKg} kg）\n過敏／體質備註：${activePet.allergies || "無"}\n`;
-    const body = petRecords
+    const body = allPetHealthRecords
       .map(
         (r) =>
-          `\n● ${r.date}｜${r.title} [${r.category}]\n  醫院：${r.hospital}\n  診斷：${r.diagnosis}\n  用藥：${r.medication}\n  下次追蹤：${r.nextFollowUp}`
+          `\n● ${r.date}｜${r.title} [${r.category}]\n  醫院：${r.hospital}\n  診斷：${r.diagnosis}\n  用藥：${r.medication}\n  下次追蹤：${r.nextFollowUp}${r.notes ? `\n  備註：${r.notes}` : ""}`
       )
       .join("\n");
     return `${header}${body || "\n（尚無就診紀錄）"}`;
-  }, [activePet, petRecords]);
+  }, [activePet, allPetHealthRecords]);
 
   const handleCopySummary = async () => {
     try {
@@ -1064,9 +1171,11 @@ function RecordsContent() {
 
                 {displayRecords.length === 0 ? (
                   <div className="rounded-2xl border border-[#EFE3D4] bg-white p-5 text-center text-xs text-[#8A705B]">
-                    {viewMode === "calendar"
+                    {viewMode === "calendar" && !calShowCategoryList
                       ? `${selectedDateKey.replaceAll("-", "/")} 沒有健康紀錄。`
-                      : "此分類尚無健康紀錄，點擊上方按鈕新增第一筆紀錄吧！"}
+                      : viewMode === "calendar" && calShowCategoryList
+                        ? `「${selectedCategory}」分類尚無健康紀錄。`
+                        : "此分類尚無健康紀錄，點擊上方按鈕新增第一筆紀錄吧！"}
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1136,6 +1245,15 @@ function RecordsContent() {
                           {rec.nextFollowUp}
                         </span>
                       </p>
+                      {rec.notes && (
+                        <p className="flex items-start gap-2">
+                          <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9A633A]" />
+                          <span>
+                            <strong className="font-semibold">備註：</strong>
+                            {rec.notes}
+                          </span>
+                        </p>
+                      )}
                     </div>
 
                     <div className="no-print mt-2.5 flex items-center justify-end gap-2 border-t border-[#F6ECE0] pt-2">
@@ -1560,6 +1678,28 @@ function RecordsContent() {
                 <Flame className="h-5 w-5" />
               </span>
             </div>
+
+            {kcalTarget.max > 0 && (
+              <div className="mt-3">
+                <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
+                  <span className={kcalTextColor}>{kcalStatusLabel}</span>
+                  <span className="text-[#7D634F]">{kcalPct}%</span>
+                </div>
+                <div
+                  className="h-2.5 w-full overflow-hidden rounded-full bg-[#EFE3D4]"
+                  role="progressbar"
+                  aria-label="今日熱量攝取進度"
+                  aria-valuenow={todayDietTotals.kcal}
+                  aria-valuemin={0}
+                  aria-valuemax={kcalTarget.max}
+                >
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${kcalBarColor}`}
+                    style={{ width: `${kcalPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </section>
 
           {/* QR Code / NFC / Manual Add Actions */}
@@ -2059,6 +2199,14 @@ function RecordsContent() {
               placeholder="例如：2026/12/10 幸福動物醫院，因為偶爾軟便看診，醫生開了益生菌與腸胃藥5天，建議兩週後回診..."
               className="w-full rounded-2xl border border-[#E5D4C1] bg-white p-3 text-sm outline-none focus:border-[#9A633A]"
             />
+            {aiError && (
+              <p
+                role="alert"
+                className="mt-2.5 rounded-xl bg-[#FDECEA] px-3 py-2 text-xs text-[#9E352B]"
+              >
+                {aiError}
+              </p>
+            )}
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
@@ -2211,7 +2359,34 @@ function RecordsContent() {
                   className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
                 />
               </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-[#7A5D47]">
+                  備註（選填）
+                </label>
+                <textarea
+                  rows={2}
+                  value={formState.notes || ""}
+                  onChange={(e) =>
+                    setFormState((s) => ({
+                      ...s,
+                      notes: e.target.value,
+                    }))
+                  }
+                  placeholder="例如：精神食慾正常、需觀察排便狀況"
+                  className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 text-sm outline-none focus:border-[#9A633A]"
+                />
+              </div>
             </div>
+
+            {formError && (
+              <p
+                role="alert"
+                className="mt-3 rounded-xl bg-[#FDECEA] px-3 py-2 text-xs text-[#9E352B]"
+              >
+                {formError}
+              </p>
+            )}
 
             <div className="mt-5 flex justify-end gap-2">
               <button
@@ -2255,6 +2430,14 @@ function RecordsContent() {
               placeholder="例如：2026/12/18 樂活動物醫院 掛號費300 血檢1200 心絲蟲藥450 合計1950"
               className="w-full rounded-2xl border border-[#E5D4C1] bg-white p-3 text-sm outline-none focus:border-[#9A633A]"
             />
+            {ocrError && (
+              <p
+                role="alert"
+                className="mt-2.5 rounded-xl bg-[#FDECEA] px-3 py-2 text-xs text-[#9E352B]"
+              >
+                {ocrError}
+              </p>
+            )}
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
@@ -2410,7 +2593,7 @@ function RecordsContent() {
                         <input
                           type="number"
                           min="0"
-                          value={item.amount || ""}
+                          value={item.amount}
                           onChange={(e) =>
                             handleUpdateLineItem(
                               item.id,

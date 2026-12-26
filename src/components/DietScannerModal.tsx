@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
   Loader2,
@@ -64,6 +64,34 @@ function getNdefReaderCtor(): (new () => NdefReaderLike) | null {
   return typeof ctor === "function" ? ctor : null;
 }
 
+const ALLOWED_MEAL_TYPES: MealType[] = [
+  "早餐",
+  "午餐",
+  "晚餐",
+  "點心",
+  "保健品",
+];
+
+function parseValidMealType(value: unknown): MealType | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim() as MealType;
+  return ALLOWED_MEAL_TYPES.includes(trimmed) ? trimmed : undefined;
+}
+
+function parseNonNegativeNumber(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value === "number") {
+    return Number.isFinite(value) && value >= 0 ? value : undefined;
+  }
+  if (typeof value === "string") {
+    const cleaned = value.trim().replace(/(?:kcal|大卡|g|克)$/i, "").trim();
+    if (!cleaned) return undefined;
+    const n = Number(cleaned);
+    return Number.isFinite(n) && n >= 0 ? n : undefined;
+  }
+  return undefined;
+}
+
 function parseScannedDietText(
   raw: string,
   source: DietSource
@@ -86,18 +114,16 @@ function parseScannedDietText(
         brand?: string;
         grams?: number | string;
         kcal?: number | string;
-        mealType?: MealType;
+        mealType?: unknown;
         notes?: string;
       };
       return {
         source,
         foodName: String(obj.foodName || obj.name || "掃描飲食項目").trim(),
         brand: obj.brand ? String(obj.brand).trim() : "",
-        grams:
-          obj.grams !== undefined ? Number(obj.grams) || undefined : undefined,
-        kcal:
-          obj.kcal !== undefined ? Number(obj.kcal) || undefined : undefined,
-        mealType: obj.mealType,
+        grams: parseNonNegativeNumber(obj.grams),
+        kcal: parseNonNegativeNumber(obj.kcal),
+        mealType: parseValidMealType(obj.mealType),
         rawTag: trimmed,
         notes: obj.notes ? String(obj.notes).trim() : `由 ${source.toUpperCase()} 讀取`,
       };
@@ -112,8 +138,8 @@ function parseScannedDietText(
     return {
       source,
       foodName: name || "掃描飲食項目",
-      grams: g ? Number(g.replace(/[^\d.]/g, "")) || undefined : undefined,
-      kcal: k ? Number(k.replace(/[^\d.]/g, "")) || undefined : undefined,
+      grams: parseNonNegativeNumber(g),
+      kcal: parseNonNegativeNumber(k),
       brand: brand || "",
       rawTag: trimmed,
       notes: `由 ${source === "qrcode" ? "QR Code" : "NFC"} 標籤讀取`,
@@ -121,14 +147,14 @@ function parseScannedDietText(
   }
 
   // 3. URL or plain text
-  const gramsMatch = trimmed.match(/(\d+(?:\.\d+)?)\s*(?:g|克)/i);
-  const kcalMatch = trimmed.match(/(\d+(?:\.\d+)?)\s*(?:kcal|大卡)/i);
+  const gramsMatch = trimmed.match(/(-?\d+(?:\.\d+)?)\s*(?:g|克)/i);
+  const kcalMatch = trimmed.match(/(-?\d+(?:\.\d+)?)\s*(?:kcal|大卡)/i);
 
   return {
     source,
     foodName: trimmed.slice(0, 60),
-    grams: gramsMatch ? Number(gramsMatch[1]) : undefined,
-    kcal: kcalMatch ? Number(kcalMatch[1]) : undefined,
+    grams: parseNonNegativeNumber(gramsMatch?.[1]),
+    kcal: parseNonNegativeNumber(kcalMatch?.[1]),
     rawTag: trimmed,
     notes: `由 ${source === "qrcode" ? "QR Code" : "NFC"} 標籤讀取`,
   };
@@ -153,7 +179,7 @@ export function DietScannerModal({
   const [manualText, setManualText] = useState("");
   const [nfcListening, setNfcListening] = useState(false);
 
-  const stopCamera = () => {
+  const stopCamera = useCallback(() => {
     if (scanTimerRef.current !== null) {
       window.clearInterval(scanTimerRef.current);
       scanTimerRef.current = null;
@@ -163,13 +189,20 @@ export function DietScannerModal({
       streamRef.current = null;
     }
     setScanning(false);
-  };
+  }, []);
+
+  useEffect(() => {
+    stopCamera();
+    setNfcListening(false);
+    setStatusMsg("");
+    setManualText("");
+  }, [mode, stopCamera]);
 
   useEffect(() => {
     return () => {
       stopCamera();
     };
-  }, []);
+  }, [stopCamera]);
 
   if (!mode) return null;
 
@@ -234,27 +267,32 @@ export function DietScannerModal({
       );
       return;
     }
+    let url: string | null = null;
     try {
       const img = new Image();
-      const url = URL.createObjectURL(file);
+      url = URL.createObjectURL(file);
       await new Promise<void>((resolve, reject) => {
         img.onload = () => resolve();
         img.onerror = () => reject(new Error("讀取圖片失敗"));
-        img.src = url;
+        img.src = url!;
       });
       const detector = new DetectorCtor({
         formats: ["qr_code", "ean_13", "ean_8", "code_128"],
       });
       const codes = await detector.detect(img);
-      URL.revokeObjectURL(url);
       const raw = codes?.[0]?.rawValue;
       if (raw) {
+        stopCamera();
         onDetected(parseScannedDietText(raw, "qrcode"));
       } else {
         setStatusMsg("在這張圖片中找不到 QR Code 或條碼，請換一張清晰的圖片再試。");
       }
     } catch {
       setStatusMsg("圖片解析失敗，請確認檔案格式或改用貼上內容。");
+    } finally {
+      if (url) {
+        URL.revokeObjectURL(url);
+      }
     }
   };
 
@@ -279,6 +317,7 @@ export function DietScannerModal({
           text = decoder.decode(record.data);
         }
         setNfcListening(false);
+        stopCamera();
         onDetected(
           parseScannedDietText(text || "NFC 標籤飼料|40|135", "nfc")
         );
@@ -296,6 +335,8 @@ export function DietScannerModal({
   const handleClose = () => {
     stopCamera();
     setNfcListening(false);
+    setStatusMsg("");
+    setManualText("");
     onClose();
   };
 
@@ -428,7 +469,10 @@ export function DietScannerModal({
             <button
               type="button"
               disabled={!manualText.trim()}
-              onClick={() => onDetected(parseScannedDietText(manualText, mode))}
+              onClick={() => {
+                stopCamera();
+                onDetected(parseScannedDietText(manualText, mode));
+              }}
               className="shrink-0 rounded-xl bg-[#9A633A] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
             >
               解析
@@ -437,7 +481,8 @@ export function DietScannerModal({
 
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              stopCamera();
               onDetected(
                 parseScannedDietText(
                   mode === "qrcode"
@@ -459,8 +504,8 @@ export function DietScannerModal({
                       }),
                   mode
                 )
-              )
-            }
+              );
+            }}
             className="flex w-full items-center justify-center gap-1 rounded-xl border border-[#E5D4C1] bg-white py-2 text-[11px] font-bold text-[#6E4423] hover:bg-[#FAF3EA]"
           >
             <Sparkles className="h-3.5 w-3.5 text-[#9A633A]" />

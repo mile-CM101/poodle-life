@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { PoodleAvatar } from "@/components/PoodleAvatar";
 import { useAppState } from "@/context/AppContext";
+import { getLocalDateYmd } from "@/lib/dateUtils";
 import { compressImageToDataUrl } from "@/lib/imageUtils";
 
 const DAILY_CHECKINS_KEY = "poodle-life-daily-checkins-v1";
@@ -43,13 +44,26 @@ interface DailyHealthStats {
 }
 
 function getTodayKey(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return getLocalDateYmd();
 }
 
 function getTodayDotLabel(): string {
   return getTodayKey().replaceAll("-", ".");
+}
+
+const DEFAULT_HEALTH: DailyHealthStats = {
+  waterMl: 500,
+  sleepHr: 12,
+  exerciseMin: 45,
+};
+
+function getDefaultMoment(petName: string): DailyMomentData {
+  return {
+    caption: `${petName} 的今日穿搭`,
+    likes: 3,
+    likedByMe: false,
+    dateLabel: getTodayDotLabel(),
+  };
 }
 
 export function HomeDailyWidgets() {
@@ -58,19 +72,14 @@ export function HomeDailyWidgets() {
   const momentFileRef = useRef<HTMLInputElement | null>(null);
 
   const [checkins, setCheckins] = useState<Record<string, boolean>>({});
-  const [moment, setMoment] = useState<DailyMomentData>({
-    caption: `${activePet.name} 的今日穿搭`,
-    likes: 3,
-    likedByMe: false,
-    dateLabel: getTodayDotLabel(),
-  });
+  const [moment, setMoment] = useState<DailyMomentData>(() =>
+    getDefaultMoment(activePet.name)
+  );
   const [editingCaption, setEditingCaption] = useState(false);
   const [captionInput, setCaptionInput] = useState("");
-  const [health, setHealth] = useState<DailyHealthStats>({
-    waterMl: 500,
-    sleepHr: 12,
-    exerciseMin: 45,
-  });
+  const [health, setHealth] = useState<DailyHealthStats>(() => ({
+    ...DEFAULT_HEALTH,
+  }));
   const [editingHealth, setEditingHealth] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
@@ -87,27 +96,16 @@ export function HomeDailyWidgets() {
       }
 
       const rawMoment = window.localStorage.getItem(DAILY_MOMENT_KEY);
-      if (rawMoment) {
-        const all = JSON.parse(rawMoment) as Record<string, DailyMomentData>;
-        if (all[activePet.id]) {
-          setMoment(all[activePet.id]);
-        } else {
-          setMoment({
-            caption: `${activePet.name} 的今日穿搭`,
-            likes: 3,
-            likedByMe: false,
-            dateLabel: getTodayDotLabel(),
-          });
-        }
-      }
+      const allMoments = rawMoment
+        ? (JSON.parse(rawMoment) as Record<string, DailyMomentData>)
+        : {};
+      setMoment(allMoments[activePet.id] ?? getDefaultMoment(activePet.name));
 
       const rawHealth = window.localStorage.getItem(DAILY_HEALTH_KEY);
-      if (rawHealth) {
-        const all = JSON.parse(rawHealth) as Record<string, DailyHealthStats>;
-        if (all[petDayKey]) {
-          setHealth(all[petDayKey]);
-        }
-      }
+      const allHealth = rawHealth
+        ? (JSON.parse(rawHealth) as Record<string, DailyHealthStats>)
+        : {};
+      setHealth(allHealth[petDayKey] ?? { ...DEFAULT_HEALTH });
     } catch {
       // Ignore storage errors
     } finally {
@@ -427,12 +425,15 @@ export function HomeDailyWidgets() {
                 max={24}
                 step={0.5}
                 value={health.sleepHr}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const val = Number(e.target.value);
                   handleSaveHealth({
                     ...health,
-                    sleepHr: Math.max(0, Number(e.target.value) || 0),
-                  })
-                }
+                    sleepHr: Number.isFinite(val)
+                      ? Math.min(24, Math.max(0, val))
+                      : 0,
+                  });
+                }}
                 className="w-full rounded-xl border border-[#E5D4C1] bg-[#FFFDF9] px-2 py-1.5 text-xs outline-none focus:border-[#9A633A]"
               />
             </label>

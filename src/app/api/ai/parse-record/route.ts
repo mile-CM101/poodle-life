@@ -3,6 +3,7 @@ import {
   createGeminiClient,
   extractJsonFromText,
   GEMINI_MODEL,
+  getTaiwanDateString,
   resolveApiKey,
 } from "@/lib/gemini";
 import { RecordCategory } from "@/types/poodle";
@@ -25,22 +26,56 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "尚未設定 Gemini API Key。請先到「我的 → Gemini API Key 設定」填入 Key，或改用手動新增病歷。",
+            "尚未設定 Gemini API Key。請先到「我的設定 → Gemini API Key 設定」填入 Key，或改用手動新增病歷。",
         },
         { status: 400 }
       );
     }
 
-    const body = (await request.json()) as {
-      text?: string;
-      fileBase64?: string;
-      mimeType?: string;
-      petName?: string;
+    let body: {
+      text?: unknown;
+      fileBase64?: unknown;
+      mimeType?: unknown;
+      petName?: unknown;
     };
+    try {
+      const raw = await request.json();
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return NextResponse.json(
+          { error: "請求格式錯誤，請提供有效的 JSON 物件。" },
+          { status: 400 }
+        );
+      }
+      body = raw as typeof body;
+    } catch {
+      return NextResponse.json(
+        { error: "請求內容不是有效的 JSON 格式。" },
+        { status: 400 }
+      );
+    }
 
-    const text = body.text?.trim();
-    const fileBase64 = body.fileBase64?.trim();
-    const mimeType = body.mimeType?.trim() || "image/jpeg";
+    if (
+      body.text !== undefined &&
+      body.text !== null &&
+      typeof body.text !== "string"
+    ) {
+      return NextResponse.json(
+        { error: "文字內容（text）必須是字串格式。" },
+        { status: 400 }
+      );
+    }
+
+    const text = typeof body.text === "string" ? body.text.trim() : "";
+    const fileBase64 =
+      typeof body.fileBase64 === "string" ? body.fileBase64.trim() : "";
+    const mimeType =
+      typeof body.mimeType === "string" && body.mimeType.trim()
+        ? body.mimeType.trim()
+        : "image/jpeg";
+    const petName =
+      typeof body.petName === "string" && body.petName.trim()
+        ? body.petName.trim()
+        : "毛孩";
 
     if (!text && !fileBase64) {
       return NextResponse.json(
@@ -49,7 +84,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const instructionText = `請幫毛孩「${body.petName || "毛孩"}」整理這份動物醫院病歷、收據或檢驗報告內容，擷取結構化欄位並用繁體中文輸出 JSON。若資料中沒有寫到某欄位，請合理填寫「未註明」或「無」。`;
+    const instructionText = `請幫毛孩「${petName}」整理這份動物醫院病歷、收據或檢驗報告內容，擷取結構化欄位並用繁體中文輸出 JSON。若資料中沒有寫到某欄位，請合理填寫「未註明」或「無」。`;
 
     const inputParts: Array<
       | { type: "text"; text: string }
@@ -134,7 +169,7 @@ export async function POST(request: Request) {
       : "其他";
 
     return NextResponse.json({
-      date: parsed.date || new Date().toISOString().slice(0, 10).replaceAll("-", "/"),
+      date: parsed.date || getTaiwanDateString().replaceAll("-", "/"),
       title: parsed.title || "就診紀錄",
       category: safeCategory,
       hospital: parsed.hospital || "未註明",

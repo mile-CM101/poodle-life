@@ -30,6 +30,7 @@ import { HomeDailyWidgets } from "@/components/HomeDailyWidgets";
 import { PoodleAvatar } from "@/components/PoodleAvatar";
 import { useAppState } from "@/context/AppContext";
 import { getLifeStageInfo } from "@/lib/careCalc";
+import { getLocalDateYmd } from "@/lib/dateUtils";
 import { cropImageToAvatarDataUrl } from "@/lib/imageUtils";
 import { PoodleBreed, ReminderScope } from "@/types/poodle";
 
@@ -148,7 +149,7 @@ export default function HomePage() {
   const handleQuickAddReminder = (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickRemTitle.trim()) return;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateYmd();
     addReminder({
       title: quickRemTitle.trim(),
       category: diaryScope === "all" ? "其他" : "用藥",
@@ -192,12 +193,24 @@ export default function HomePage() {
 
   const handleSavePet = (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedAge = petAge.trim();
+    const trimmedWeight = petWeight.trim();
+    const parsedAge = Number(trimmedAge);
+    const parsedWeight = Number(trimmedWeight);
     upsertPet({
       ...activePet,
       name: petName.trim() || activePet.name,
       breed: petBreed,
-      ageYears: Math.max(0.2, Number(petAge) || activePet.ageYears),
-      weightKg: Math.max(0.5, Number(petWeight) || activePet.weightKg),
+      ageYears:
+        trimmedAge !== "" && Number.isFinite(parsedAge) && parsedAge > 0
+          ? Math.max(0.1, parsedAge)
+          : activePet.ageYears,
+      weightKg:
+        trimmedWeight !== "" &&
+        Number.isFinite(parsedWeight) &&
+        parsedWeight > 0
+          ? Math.max(0.5, parsedWeight)
+          : activePet.weightKg,
     });
     setEditingPet(false);
   };
@@ -648,8 +661,8 @@ export default function HomePage() {
                   </label>
                   <input
                     type="number"
-                    step="0.5"
-                    min="0.2"
+                    step="0.1"
+                    min="0.1"
                     value={petAge}
                     onChange={(e) => setPetAge(e.target.value)}
                     className="w-full rounded-xl border border-[#E5D4C1] bg-white px-3 py-2 outline-none focus:border-[#9A633A]"

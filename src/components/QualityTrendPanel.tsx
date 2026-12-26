@@ -121,6 +121,17 @@ export function QualityTrendPanel({
   };
 
   const polylineStr = chartPoints.map((p) => `${p.x},${p.y}`).join(" ");
+  const warningDimensions = useMemo(
+    () =>
+      (summary?.decliningDimensions ?? [])
+        .map((dim) => String(dim).trim())
+        .filter(
+          (dim) =>
+            dim.length > 0 &&
+            !/無明顯|穩定優良|均維持|暫無|無下滑|尚無/.test(dim)
+        ),
+    [summary]
+  );
 
   return (
     <div className="space-y-3.5">
@@ -277,9 +288,9 @@ export function QualityTrendPanel({
               {summary.trendSummary}
             </p>
 
-            {summary.decliningDimensions.length > 0 && (
+            {warningDimensions.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
-                {summary.decliningDimensions.map((dim) => (
+                {warningDimensions.map((dim) => (
                   <span
                     key={dim}
                     className="inline-flex items-center gap-1 rounded-full bg-[#FDF1EF] px-2.5 py-0.5 text-[10px] font-bold text-[#A53A2E]"

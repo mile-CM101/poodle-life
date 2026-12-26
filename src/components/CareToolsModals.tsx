@@ -19,8 +19,36 @@ import { PoodleAvatar } from "@/components/PoodleAvatar";
 import { useAppState } from "@/context/AppContext";
 
 const RESTOCK_STORAGE = "poodle-life-restock-v1";
+const RESTOCK_INIT_STORAGE = "poodle-life-restock-init-v1";
 const BOARDING_STORAGE = "poodle-life-boarding-v1";
 const LOST_PET_STORAGE = "poodle-life-lost-pet-v1";
+
+function getLocalDateString(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getDefaultBoarding(): BoardingSheet {
+  return {
+    feeding: "早晚各 1 餐（共 2 餐），溫水微泡軟；避免高油脂與雞肉零食。",
+    medication: "晚餐後益生菌半包，請確認每日飲水量正常。",
+    temperament: "親人但怕吹風機大聲，散步需繫胸背帶；請勿跳高保護膝關節。",
+    emergencyContact: "",
+  };
+}
+
+function getDefaultLostPoster(): LostPetPoster {
+  return {
+    lostTime: `${getLocalDateString().replaceAll("-", "/")} 傍晚`,
+    lostLocation: "",
+    features: "焦糖奶茶色捲毛、配戴棕色項圈與金色小吊牌、尾巴蓬鬆",
+    chipNumber: "",
+    contactPhone: "",
+    rewardNote: "尋獲必有重謝，請先溫柔安撫切勿追趕",
+  };
+}
 
 interface RestockItem {
   id: string;
@@ -67,6 +95,7 @@ export function CareToolsModals({
 
   // --- Restock state ---
   const [restockList, setRestockList] = useState<RestockItem[]>([]);
+  const [restockInitPets, setRestockInitPets] = useState<string[]>([]);
   const [restockHydrated, setRestockHydrated] = useState(false);
   const [newItemName, setNewItemName] = useState("");
   const [newItemDays, setNewItemDays] = useState("14");
@@ -75,10 +104,25 @@ export function CareToolsModals({
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(RESTOCK_STORAGE);
+      let loadedItems: RestockItem[] = [];
       if (saved) {
         const parsed = JSON.parse(saved) as RestockItem[];
-        if (Array.isArray(parsed)) setRestockList(parsed);
+        if (Array.isArray(parsed)) {
+          loadedItems = parsed;
+          setRestockList(parsed);
+        }
       }
+      const savedInit = window.localStorage.getItem(RESTOCK_INIT_STORAGE);
+      const initSet = new Set<string>(loadedItems.map((i) => i.petId));
+      if (savedInit) {
+        const parsedInit = JSON.parse(savedInit) as string[];
+        if (Array.isArray(parsedInit)) {
+          parsedInit.forEach((id) => {
+            if (typeof id === "string") initSet.add(id);
+          });
+        }
+      }
+      setRestockInitPets(Array.from(initSet));
     } catch {
       // Ignore
     } finally {
@@ -90,31 +134,37 @@ export function CareToolsModals({
     if (!restockHydrated) return;
     try {
       window.localStorage.setItem(RESTOCK_STORAGE, JSON.stringify(restockList));
+      window.localStorage.setItem(
+        RESTOCK_INIT_STORAGE,
+        JSON.stringify(restockInitPets)
+      );
     } catch {
       // Ignore
     }
-  }, [restockList, restockHydrated]);
+  }, [restockList, restockInitPets, restockHydrated]);
 
-  const petRestock =
-    restockList.filter((i) => i.petId === activePet.id).length > 0
-      ? restockList.filter((i) => i.petId === activePet.id)
-      : getDefaultRestock(activePet.id);
+  const isRestockOwned =
+    restockInitPets.includes(activePet.id) ||
+    restockList.some((i) => i.petId === activePet.id);
+  const petRestock = isRestockOwned
+    ? restockList.filter((i) => i.petId === activePet.id)
+    : getDefaultRestock(activePet.id);
 
   const ensureRestockOwned = (nextItems: RestockItem[]) => {
     const others = restockList.filter((i) => i.petId !== activePet.id);
     setRestockList([...others, ...nextItems]);
+    setRestockInitPets((prev) =>
+      prev.includes(activePet.id) ? prev : [...prev, activePet.id]
+    );
   };
 
   // --- Boarding sheet state ---
   const advanceNote = state.advanceCareNotes.find(
     (n) => n.petId === activePet.id
   );
-  const [boarding, setBoarding] = useState<BoardingSheet>({
-    feeding: "早晚各 1 餐（共 2 餐），溫水微泡軟；避免高油脂與雞肉零食。",
-    medication: "晚餐後益生菌半包，請確認每日飲水量正常。",
-    temperament: "親人但怕吹風機大聲，散步需繫胸背帶；請勿跳高保護膝關節。",
-    emergencyContact: "",
-  });
+  const [boarding, setBoarding] = useState<BoardingSheet>(() =>
+    getDefaultBoarding()
+  );
   const [boardingCopied, setBoardingCopied] = useState(false);
 
   useEffect(() => {
@@ -122,10 +172,13 @@ export function CareToolsModals({
       const saved = window.localStorage.getItem(
         `${BOARDING_STORAGE}-${activePet.id}`
       );
-      if (saved) setBoarding(JSON.parse(saved) as BoardingSheet);
+      setBoarding(
+        saved ? (JSON.parse(saved) as BoardingSheet) : getDefaultBoarding()
+      );
     } catch {
-      // Ignore
+      setBoarding(getDefaultBoarding());
     }
+    setBoardingCopied(false);
   }, [activePet.id]);
 
   const saveBoarding = (next: BoardingSheet) => {
@@ -141,14 +194,7 @@ export function CareToolsModals({
   };
 
   // --- Lost pet poster state ---
-  const [lost, setLost] = useState<LostPetPoster>({
-    lostTime: "2026/12/19 傍晚",
-    lostLocation: "",
-    features: "焦糖奶茶色捲毛、配戴棕色項圈與金色小吊牌、尾巴蓬鬆",
-    chipNumber: "",
-    contactPhone: "",
-    rewardNote: "尋獲必有重謝，請先溫柔安撫切勿追趕",
-  });
+  const [lost, setLost] = useState<LostPetPoster>(() => getDefaultLostPoster());
   const [lostCopied, setLostCopied] = useState(false);
 
   useEffect(() => {
@@ -156,10 +202,13 @@ export function CareToolsModals({
       const saved = window.localStorage.getItem(
         `${LOST_PET_STORAGE}-${activePet.id}`
       );
-      if (saved) setLost(JSON.parse(saved) as LostPetPoster);
+      setLost(
+        saved ? (JSON.parse(saved) as LostPetPoster) : getDefaultLostPoster()
+      );
     } catch {
-      // Ignore
+      setLost(getDefaultLostPoster());
     }
+    setLostCopied(false);
   }, [activePet.id]);
 
   const saveLost = (next: LostPetPoster) => {
@@ -261,7 +310,12 @@ export function CareToolsModals({
             </p>
 
             <div className="space-y-2">
-              {petRestock.map((item) => {
+              {petRestock.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-[#E2D0BC] bg-white/70 px-3 py-4 text-center text-xs text-[#9B826D]">
+                  尚無補貨品項，可於下方新增常用耗材。
+                </p>
+              ) : (
+                petRestock.map((item) => {
                 const status =
                   item.daysLeft <= 3
                     ? { label: "需補貨", cls: "bg-[#FDECEA] text-[#A53A2E]" }
@@ -329,7 +383,7 @@ export function CareToolsModals({
                             category: "其他",
                             scope: "all",
                             dueText: `預估剩 ${item.daysLeft} 天，記得提前補貨`,
-                            dueDate: d.toISOString().slice(0, 10),
+                            dueDate: getLocalDateString(d),
                             completed: false,
                           });
                           setRemindedIds((prev) => ({
@@ -365,7 +419,8 @@ export function CareToolsModals({
                     </div>
                   </div>
                 );
-              })}
+              })
+              )}
             </div>
 
             <form

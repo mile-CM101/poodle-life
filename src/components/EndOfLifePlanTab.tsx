@@ -150,10 +150,9 @@ export function EndOfLifePlanTab() {
         setPlan({
           ...buildDefaultPlan(emergencyHospital),
           ...parsed,
-          checklist:
-            Array.isArray(parsed.checklist) && parsed.checklist.length > 0
-              ? parsed.checklist
-              : getDefaultChecklist(),
+          checklist: Array.isArray(parsed.checklist)
+            ? parsed.checklist
+            : getDefaultChecklist(),
           memorialChoices: Array.isArray(parsed.memorialChoices)
             ? parsed.memorialChoices
             : [],
@@ -230,7 +229,7 @@ export function EndOfLifePlanTab() {
   const summaryText = useMemo(() => {
     return [
       `【${activePet.name}（${activePet.breed}）臨終與安寧照護計畫】`,
-      plan.updatedAt ? `最後更新：${plan.updatedAt}` : "",
+      plan.updatedAt ? `最後更新：${plan.updatedAt}` : undefined,
       ``,
       `① 醫療與安寧意願`,
       `・照護方向：${plan.careGoal}`,
@@ -252,9 +251,11 @@ export function EndOfLifePlanTab() {
       ``,
       `④ 最後溫柔心願`,
       plan.bucketList || "（尚未填寫）",
-      plan.letterToPet ? `\n想對 ${activePet.name} 說的話：\n${plan.letterToPet}` : "",
+      plan.letterToPet.trim()
+        ? `\n想對 ${activePet.name} 說的話：\n${plan.letterToPet}`
+        : undefined,
     ]
-      .filter((line) => line !== undefined)
+      .filter((line): line is string => line !== undefined)
       .join("\n");
   }, [activePet, plan, checkedCount]);
 

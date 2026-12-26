@@ -1,0 +1,174 @@
+{
+  "meta": {
+    "app": "Poodle Life",
+    "version": "Ver 0.3.12260028",
+    "description": "Reusable sample text and numeric values for testing all inputs, forms, parsers, and edge cases."
+  },
+  "petEdit": {
+    "valid": {
+      "name": "焦糖",
+      "breed": "玩具貴賓",
+      "ageYears": 5,
+      "weightKg": 3.4,
+      "neutered": true,
+      "allergies": "對牛肉偶爾搔癢，偏好魚肉或羊肉配方"
+    },
+    "addSecondPet": {
+      "name": "拿鐵",
+      "breed": "迷你貴賓",
+      "ageYears": 2,
+      "weightKg": 4.2,
+      "neutered": false,
+      "allergies": "無已知過敏"
+    }
+  },
+  "reminders": {
+    "personal": {
+      "title": "晚上 9 點擦拭淚溝與刷牙",
+      "category": "美容",
+      "dueText": "今晚 21:00 溫水紗布輕擦",
+      "dueDate": "2026-12-26",
+      "time": "21:00",
+      "scope": "me"
+    },
+    "sharedAll": {
+      "title": "全家確認外出牽繩與水壺",
+      "category": "其他",
+      "dueText": "下午 16:00 公園散步前檢查",
+      "dueDate": "2026-12-27",
+      "time": "16:00",
+      "scope": "all"
+    },
+    "quickAddText": "明早 08:00 餵益生菌半包"
+  },
+  "dailyHealth": {
+    "waterMl": 420,
+    "sleepHr": 13,
+    "exerciseMin": 35,
+    "outfitCaption": "布丁今天穿暖黃條紋毛衣去大安森林公園曬太陽"
+  },
+  "dietRecords": {
+    "manual": {
+      "date": "2026/12/26",
+      "time": "18:30",
+      "mealType": "晚餐",
+      "foodName": "無穀羊肉低敏飼料",
+      "brand": "毛孩天然糧",
+      "grams": 38,
+      "kcal": 132,
+      "notes": "溫水泡軟後食慾正常"
+    },
+    "qrJsonPayload": "{\"foodName\":\"低敏魚肉小型犬配方\",\"brand\":\"毛孩天然糧\",\"grams\":40,\"kcal\":135,\"mealType\":\"晚餐\",\"notes\":\"掃描包裝背面 QR\"}",
+    "nfcPipePayload": "凍干鮭魚小丁|12|42|寵樂健",
+    "plainTextRegexPayload": "舒敏雞肉鮮食餐包 55g 86kcal"
+  },
+  "healthRecords": {
+    "manual": {
+      "date": "2026/12/26",
+      "title": "皮膚與耳道複檢",
+      "category": "皮膚",
+      "hospital": "幸福動物醫院",
+      "diagnosis": "右耳外耳輕微泛紅，無明顯耳疥蟲",
+      "medication": "溫和潔耳液（每 2 日一次）",
+      "nextFollowUp": "2027/01/09",
+      "notes": "洗澡後請確保耳道完全吹乾。"
+    },
+    "aiParseRawText": "2026/12/24 幸福動物醫院 健檢：布丁今日施打年度八合一疫苗，體重 3.1kg，心肺正常。醫師開立腸胃益生菌 1 盒備用，下次追蹤時間為 2027/12 年度健檢。"
+  },
+  "expenses": {
+    "manual": {
+      "date": "2026/12/26",
+      "category": "看診",
+      "merchant": "幸福動物醫院",
+      "items": [
+        {
+          "name": "掛號與理學檢查",
+          "amount": 350
+        },
+        {
+          "name": "耳道抹片檢查",
+          "amount": 400
+        },
+        {
+          "name": "溫和潔耳液",
+          "amount": 380
+        }
+      ],
+      "expectedTotal": 1130,
+      "notes": "耳道追蹤就診"
+    },
+    "aiParseRawText": "2026/12/25 毛孩好物寵物店\n低敏魚肉飼料 2kg $980\n無穀潔牙骨 $240\n寵物除臭濕紙巾 $120\n合計 $1340（刷卡）"
+  },
+  "symptomAssessment": {
+    "mild": "今天早上食慾略減，喝水量正常，便便稍微偏軟，沒有嘔吐。",
+    "urgent": "剛剛連續嘔吐兩次、明顯發抖且不太願意站立走路。",
+    "dermatology": "右耳後方皮膚微微泛紅，一直用後腳去抓。",
+    "statusTagOptions": [
+      "觀察中",
+      "皮膚觀察",
+      "關節觀察",
+      "腸胃觀察",
+      "回診追蹤"
+    ]
+  },
+  "ownerExperienceReport": {
+    "normal": {
+      "author": "布丁家（台北）",
+      "category": "刷牙與口腔",
+      "ageStage": "成犬（1–7歲）",
+      "serviceName": "超軟矽膠指套牙刷",
+      "content": "前三天只讓狗狗聞牙膏味道並舔兩口，第五天開始輕刷門牙，兩週後已經能配合刷完上下排臼齒。"
+    },
+    "medicalFlagged": {
+      "author": "麻糬媽（新北）",
+      "category": "醫院體驗",
+      "ageStage": "高齡（11歲+）",
+      "serviceName": "信義24H動物醫療中心",
+      "content": "洗牙麻醉前先確認血檢與心臟評估，術後醫師也詳細說明止痛藥與抗生素劑量，整體很安心。"
+    }
+  },
+  "qualityCheckIn": {
+    "appetite": 5,
+    "energy": 4,
+    "comfort": 5,
+    "mobility": 4,
+    "happiness": 5,
+    "note": "今天天氣晴朗，在公園散步步態輕快，回家後胃口很好。"
+  },
+  "advanceCareNote": {
+    "medicalPreference": "優先減輕不適與疼痛，重視呼吸與進食舒適度。",
+    "comfortCarePlan": "準備防滑地墊、低矮睡窩與熟悉的安撫毛巾。",
+    "emergencyHospital": "信義24H動物醫療中心（02-2700-1234）",
+    "loveLetter": "謝謝妳一直陪著我們，無論幾歲都永遠是我們最愛的小寶貝。"
+  },
+  "lifetimeJourneyMilestone": {
+    "stage": "成犬期",
+    "date": "2026-12-26",
+    "title": "大安森林公園草地野餐日",
+    "note": "首次交到兩隻玩具貴賓新朋友，跑了整整 30 分鐘超開心。"
+  },
+  "feedback": {
+    "userName": "測試飼主",
+    "category": "功能建議",
+    "message": "希望未來可以在首頁穿搭卡片多加一個天氣溫度標籤，QA 測試回饋提交。",
+    "expectedFileNamePattern": "測試飼主_YYYYMMDD_HHmmss.png"
+  },
+  "vetsSearch": {
+    "address": "台北市大安區信義路三段",
+    "keyword": "貴賓 牙科",
+    "radiusKm": [
+      1,
+      3,
+      5,
+      10
+    ]
+  },
+  "edgeCases": {
+    "emptyRequiredString": "",
+    "whitespaceOnly": "   ",
+    "zeroNumeric": 0,
+    "negativeNumeric": -150,
+    "invalidDate": "2026/13/45",
+    "veryLargeAmount": 999999
+  }
+}

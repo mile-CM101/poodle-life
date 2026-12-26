@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "尚未設定 Gemini API Key。請到「我的 → Gemini API Key 設定」填入 Key，或在伺服器設定 GEMINI_API_KEY 環境變數。",
+            "尚未設定 Gemini API Key。請到「我的設定 → Gemini API Key 設定」填入 Key，或在伺服器設定 GEMINI_API_KEY 環境變數。",
         },
         { status: 400 }
       );

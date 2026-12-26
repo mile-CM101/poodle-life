@@ -95,12 +95,19 @@ function normalizeDateSlash(raw: string): string {
   return `${match[1]}/${match[2].padStart(2, "0")}/${match[3].padStart(2, "0")}`;
 }
 
+function getLocalDateString(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 function toDateInputValue(slashDate: string): string {
   const norm = normalizeDateSlash(slashDate);
   if (/^\d{4}\/\d{2}\/\d{2}$/.test(norm)) {
     return norm.replaceAll("/", "-");
   }
-  return new Date().toISOString().slice(0, 10);
+  return getLocalDateString();
 }
 
 function migrateStage(raw: string): LifeStageKey {
@@ -191,7 +198,7 @@ export function LifetimeJourneyTimeline({
   // Add Modal
   const [showAddModal, setShowAddModal] = useState(false);
   const [newStage, setNewStage] = useState<LifeStageKey>(currentStage);
-  const [newDate, setNewDate] = useState(new Date().toISOString().slice(0, 10));
+  const [newDate, setNewDate] = useState(() => getLocalDateString());
   const [newTitle, setNewTitle] = useState("");
   const [newNote, setNewNote] = useState("");
   const [newPhotos, setNewPhotos] = useState<string[]>([]);
@@ -276,7 +283,7 @@ export function LifetimeJourneyTimeline({
 
   const openAddForStage = (stage: LifeStageKey) => {
     setNewStage(stage);
-    setNewDate(new Date().toISOString().slice(0, 10));
+    setNewDate(getLocalDateString());
     setNewTitle("");
     setNewNote("");
     setNewPhotos([]);
@@ -433,9 +440,7 @@ export function LifetimeJourneyTimeline({
       id,
       petId: activePet.id,
       stage: newStage,
-      date: normalizeDateSlash(
-        newDate.trim() || new Date().toISOString().slice(0, 10)
-      ),
+      date: normalizeDateSlash(newDate.trim() || getLocalDateString()),
       title: newTitle.trim(),
       note: newNote.trim() || "珍貴的陪伴紀錄。",
       photos: newPhotos,
@@ -473,9 +478,7 @@ export function LifetimeJourneyTimeline({
         id: selectedEntry.id,
         petId: activePet.id,
         stage: editStage,
-        date: normalizeDateSlash(
-          editDate.trim() || new Date().toISOString().slice(0, 10)
-        ),
+        date: normalizeDateSlash(editDate.trim() || getLocalDateString()),
         title: editTitle.trim() || selectedEntry.title,
         note: editNote.trim(),
         photos: editPhotos,
